@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "prototipo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--prefix", "prototipo", "--", "--port", "5173"], "port": 5173 }
+  ]
+}
