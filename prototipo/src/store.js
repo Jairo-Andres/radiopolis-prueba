@@ -1,17 +1,22 @@
 // Estado de la demo en memoria. Cada acción deja registro en la auditoría,
 // como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
-import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, REGLAS_INICIALES, USUARIOS_INICIALES } from './data.js'
+import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, areasDeLinea, opsDeArea } from './data.js'
 
 export const estadoInicial = {
   eventos: EVENTOS_INICIALES,
   usuarios: USUARIOS_INICIALES,
   reglas: REGLAS_INICIALES,
   auditoria: AUDITORIA_INICIAL,
+  notificaciones: NOTIFICACIONES_INICIALES,
   usuarioId: 3, // empieza como Analista de Pauta
 }
 
 const ahora = () => `${HOY} ${new Date().toTimeString().slice(0, 5)}`
 const conAuditoria = (s, usuario, accion, detalle) => ({ ...s, auditoria: [{ fecha: ahora(), usuario, accion, detalle }, ...s.auditoria] })
+// En producción estas notificaciones salen por Google Chat vía n8n; aquí se ven en la campana
+const notificar = (s, areas, eventoId, texto, tipo = 'info') => ({ ...s, notificaciones: [
+  ...areas.map(area => ({ id: `${Date.now()}-${area}-${Math.random()}`, area, eventoId, texto, tipo, fecha: ahora(), leida: false })),
+  ...s.notificaciones] })
 const editarEvento = (s, id, fn) => ({ ...s, eventos: s.eventos.map(e => e.id === id ? fn(e) : e) })
 
 export function reducer(s, a) {
@@ -52,13 +57,28 @@ export function reducer(s, a) {
       const n = editarEvento(s, a.eventoId, e => existente
         ? { ...e, ops: e.ops.map(o => o === existente ? { ...o, versiones: [...o.versiones, { ...a.op.version, v: o.versiones.length + 1 }] } : o) }
         : { ...e, ops: [...e.ops, { ...a.op, versiones: [a.op.version] }], acuses: { ...e.acuses, Pauta: { ...e.acuses.Pauta, [a.op.numero]: 1 } } })
-      return conAuditoria(n, yo.nombre, existente ? 'Publicó versión' : 'Publicó OP', `${a.op.numero} → ${ev.nombre}`)
+      const areas = [...new Set(['Comercial', ...a.op.version.lineas.flatMap(l => areasDeLinea(l))])].filter(x => x !== yo.area)
+      const n2 = notificar(n, areas, ev.id, existente
+        ? `${a.op.numero} cambió a una nueva versión en ${ev.nombre}. Revisa qué cambió y confirma.`
+        : `Nueva ${a.op.numero} (${a.op.cliente}) en ${ev.nombre}. Confirma el recibido y revisa tus tareas.`, existente ? 'cambio' : 'nueva')
+      return conAuditoria(n2, yo.nombre, existente ? 'Publicó versión' : 'Publicó OP', `${a.op.numero} → ${ev.nombre}`)
     }
+
+    case 'recordar': {
+      const accion = a.texto.replace('Confirmó una versión vieja de', 'revisar el cambio de').replace('No ha confirmado', 'confirmar el recibido de')
+      const n = notificar(s, [a.area], a.eventoId, `${yo.nombre} te recuerda ${accion} en ${ev.nombre}.`, 'recordatorio')
+      return conAuditoria(n, yo.nombre, 'Envió recordatorio', `${a.area} · ${ev.nombre}`)
+    }
+
+    case 'leer':
+      return { ...s, notificaciones: s.notificaciones.map(x => (a.id ? x.id === a.id : x.area === yo.area) ? { ...x, leida: true } : x) }
 
     case 'comentar': {
       const c = { autor: yo.nombre, area: yo.area || 'Administración', fecha: ahora(), texto: a.texto }
       const n = editarEvento(s, a.eventoId, e => ({ ...e, comentarios: [...e.comentarios, c] }))
-      return conAuditoria(n, yo.nombre, 'Comentó', `${ev.nombre}: “${a.texto.slice(0, 50)}”`)
+      const areas = AREAS.filter(x => x !== yo.area && (x === 'Pauta' || opsDeArea(ev, x).length))
+      const n2 = notificar(n, areas, ev.id, `${yo.nombre} comentó en ${ev.nombre}: “${a.texto.slice(0, 70)}”`)
+      return conAuditoria(n2, yo.nombre, 'Comentó', `${ev.nombre}: “${a.texto.slice(0, 50)}”`)
     }
 
     case 'guardarUsuario': {

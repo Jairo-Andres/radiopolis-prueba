@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { OP_NUEVA, areasDeLinea, diasHasta, fecha } from './data.js'
 import { HojaOP, Icono } from './ui.jsx'
 
@@ -9,7 +9,7 @@ export default function CargarOP({ eventos, dispatch, abrirEvento }) {
   const ev = eventos.find(e => e.id === Number(eventoId))
   const existente = ev?.ops.find(o => o.numero === OP_NUEVA.numero)
   const areas = [...new Set(OP_NUEVA.version.lineas.flatMap(l => areasDeLinea(l)))]
-  const pdf = archivo ? URL.createObjectURL(archivo) : `${import.meta.env.BASE_URL}${OP_NUEVA.version.pdf}`
+  const pdf = useMemo(() => archivo ? URL.createObjectURL(archivo) : `${import.meta.env.BASE_URL}${OP_NUEVA.version.pdf}`, [archivo])
   const validaciones = [
     ['ok', 'Se leyeron 3 líneas y la suma coincide con el subtotal del PDF'],
     existente ? ['warn', `${OP_NUEVA.numero} ya existe en este evento: se publicará como versión ${existente.versiones.length + 1}`] : ['ok', 'Número de OP nuevo: se crea la versión 1'],

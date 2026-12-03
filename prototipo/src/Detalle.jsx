@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, PERMISOS, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pesos, tareasDeEvento } from './data.js'
+import { AREAS, PERMISOS, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
 
 function Adjuntar({ ev, cerrar, dispatch }) {
@@ -36,6 +36,7 @@ export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
   const [tab, setTab] = useState('resumen')
   const [adjuntar, setAdjuntar] = useState(false)
   const [texto, setTexto] = useState('')
+  const [recordados, setRecordados] = useState([])
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
   const activas = estados.filter(x => x.e.estado !== 'na')
   const listas = activas.filter(x => x.e.estado === 'lista').length
@@ -90,10 +91,29 @@ export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
                   <div className="area-cab"><span className={`avatar ${e.estado}`}>{iniciales(a)}</span><div><b>{a}</b><span className="sub">{QUE_HACE[a]}</span></div></div>
                   <Estado e={e} />
                   {!['lista', 'na'].includes(e.estado) && <p className="sub">{e.texto}</p>}
+                  {yo.area === 'Pauta' && ['pendiente', 'cambio'].includes(e.estado) && a !== 'Pauta' && (
+                    recordados.includes(a) ? <span className="sub"><Icono n="check" s={12} /> Recordatorio enviado</span>
+                      : <button className="btn chico" onClick={() => { dispatch({ type: 'recordar', area: a, eventoId: ev.id, texto: e.texto }); setRecordados([...recordados, a]) }}><Icono n="campana" s={12} />Recordar</button>)}
+                  {a === yo.area && e.estado !== 'lista' && e.estado !== 'na' && <button className="btn chico primario" onClick={() => setTab('tareas')}>Ver lo que me toca</button>}
                 </div>))}
             </div>
           </div>
           <aside>
+            {yo.area && opsDeArea(ev, yo.area).length > 0 && (() => {
+              const mias = pendientesDeArea(ev, yo.area)
+              return (
+                <div className={`caja tu-parte ${mias.length ? '' : 'caja-ok'}`}>
+                  <h3><Icono n="usuario" /> Tu parte · {yo.area}</h3>
+                  {mias.length ? <ul className="acciones-lista">{mias.map((p, i) => (
+                    <li key={i} className={p.tipo}><div><b>{p.texto}</b></div>
+                      {p.op ? <div className="fila-btns">
+                        <button className="btn chico" onClick={() => verDoc({ kind: 'op', op: p.op, version: p.op.versiones.at(-1) })}>Ver</button>
+                        <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button></div>
+                        : <button className="btn chico" onClick={() => setTab('tareas')}>Ir</button>}
+                    </li>))}</ul>
+                    : <p className="ok-texto"><Icono n="check" s={14} /> Confirmaste todo y terminaste tus tareas.</p>}
+                </div>)
+            })()}
             {activas.length > 0 && <div className={`caja ${faltan.length ? 'caja-alerta' : 'caja-ok'}`}>
               <h3><Icono n={faltan.length ? 'alerta' : 'check'} /> {faltan.length ? `Faltan ${faltan.length} ${faltan.length === 1 ? 'área' : 'áreas'}` : 'Evento listo'}</h3>
               <ul className="simple">{faltan.map(x => <li key={x.a}><b>{x.a}</b>: {x.e.texto.charAt(0).toLowerCase() + x.e.texto.slice(1)}</li>)}</ul>

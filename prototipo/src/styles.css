@@ -343,3 +343,50 @@ tr.inactivo td { opacity: .5; }
 .perfil label { min-width: 0; }
 .perfil select { width: 100%; text-overflow: ellipsis; }
 .preview { max-height: 520px; overflow: auto; }
+
+/* ---- Panel por rol, notificaciones ---- */
+.kpi { text-align: left; font: inherit; color: inherit; }
+.kpi.clic { cursor: pointer; }
+.kpi b { white-space: nowrap; }
+.fila-titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tu-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); }
+.punto.yo { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pri); }
+.punto.mini.yo { background: #fff; border: 2px solid var(--pri); }
+.interruptor { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx2); white-space: nowrap; cursor: pointer; }
+.interruptor input { accent-color: var(--pri); width: 15px; height: 15px; }
+.ok-texto { display: flex; gap: 6px; align-items: center; color: var(--ok); font-weight: 600; font-size: 13px; margin: 0; }
+.acciones-lista { list-style: none; padding: 0; margin: 0; }
+.acciones-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0 9px 10px; border-top: 1px solid var(--line); border-left: 3px solid var(--line); margin-bottom: 2px; font-size: 13px; }
+.acciones-lista li:first-child { border-top: 0; }
+.acciones-lista li.confirmar { border-left-color: var(--red); }
+.acciones-lista li.cambio { border-left-color: #f59e0b; }
+.acciones-lista li.tareas { border-left-color: var(--azul); }
+.fila-btns { display: flex; gap: 4px; flex: none; }
+.atencion li { align-items: center; }
+.atencion li > div { flex: 1; }
+.atencion .btn, .atencion .badge { flex: none; }
+.calidad li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; cursor: default; }
+.calidad li svg { flex: none; margin-top: 3px; }
+.calidad .mal { color: var(--red); }
+.calidad .medio { color: var(--amb); cursor: pointer; }
+.calidad .bien { color: var(--ok); }
+.tu-parte { border-color: #c7d2fe; box-shadow: 0 0 0 3px var(--pri-bg); }
+.tu-parte.caja-ok { box-shadow: none; }
+.area-card .btn { margin-top: auto; }
+
+.topbar-der { display: flex; align-items: center; gap: 10px; }
+.campana-wrap { position: relative; }
+.campana { position: relative; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; color: var(--tx2); }
+.campana.con { color: var(--pri); border-color: #c7d2fe; }
+.campana .contador { position: absolute; top: -6px; right: -6px; margin: 0; }
+.notis { position: absolute; right: 0; top: 46px; width: 380px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.15); z-index: 20; overflow: hidden; }
+.notis-cab { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 4px; font-size: 13px; }
+.notis-nota { padding: 0 14px 8px; }
+.notis ul { list-style: none; padding: 0; margin: 0; max-height: 380px; overflow: auto; }
+.notis li { display: flex; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+.notis li:hover { background: var(--bg); }
+.notis li.nueva { background: #fafaff; }
+.noti-punto { width: 8px; height: 8px; border-radius: 50%; background: transparent; margin-top: 6px; flex: none; }
+.notis li.nueva .noti-punto { background: var(--pri); }
+.notis li.nueva.cambio .noti-punto { background: #f59e0b; }
+.notis li.nueva.recordatorio .noti-punto { background: var(--red); }

@@ -34,9 +34,20 @@ Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en produc
 | Productor BTL | BTL | Adjuntar cotizaciones, ver valores |
 | Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital | Confirmar recibido y marcar tareas. No ven valores ni abren PDF con valores |
 
+## El panel cambia según quién entra
+
+| Perfil | Indicadores | Columna lateral |
+|---|---|---|
+| BTL, Técnica, Radio, Digital | OP por confirmar, tareas pendientes, eventos donde participa, días para su próximo evento | "Lo que te toca hacer", con botones directos. La lista muestra por defecto solo los eventos donde participa el área |
+| Pauta (coordina) | Eventos en riesgo, áreas por confirmar, documentos faltantes, eventos listos | "Áreas por perseguir", con botón **Recordar** que le llega al área como notificación |
+| Comercial | Valor neto vendido, clientes, eventos en riesgo, eventos sin orden del cliente | Riesgos de ejecución y patrocinios vendidos |
+| Administrador | Usuarios activos, acciones del día, líneas de OP sin regla, documentos faltantes | Calidad de la información y actividad reciente |
+
+La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que cambió, recordatorios, comentarios). En producción saldrían también por Google Chat vía n8n.
+
 ## Recorrido sugerido (5 minutos)
 
-1. **Como Analista de Pauta:** en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
+1. **Como Analista de Pauta:** en "Áreas por perseguir" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
 2. **Cargar OP → "Usar la OP de ejemplo OP90003":** compara el PDF con lo que leyó la IA, revisa el evento sugerido y las validaciones, y publica. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
 3. **Como Coordinador Digital → Mis tareas:** confirma el recibido de OP90003 y marca tareas. Abre la OP: el PDF original está bloqueado porque trae valores.
 4. **En el evento → Conversación:** escribe un mensaje; **→ Tareas:** solo puedes marcar las de tu área.

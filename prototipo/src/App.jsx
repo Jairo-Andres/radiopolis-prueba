@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, estadoArea, fecha, iniciales } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea } from './data.js'
 import { estadoInicial, reducer } from './store.js'
 import { Icono, Modal, Visor } from './ui.jsx'
-import Panel from './Panel.jsx'
+import Panel, { perfilDe } from './Panel.jsx'
 import Detalle from './Detalle.jsx'
 import MisTareas from './MisTareas.jsx'
 import CargarOP from './CargarOP.jsx'
@@ -54,7 +54,23 @@ export default function App() {
   const ir = v => { setVista(v); setEventoId(null) }
   const abrirEvento = id => { setVista('panel'); setEventoId(id) }
   const ev = vista === 'panel' && s.eventos.find(e => e.id === eventoId)
-  const pendientesMias = yo.area ? s.eventos.filter(e => ['pendiente', 'cambio'].includes(estadoArea(e, yo.area).estado)).length : 0
+  const pendientesMias = yo.area ? s.eventos.reduce((n, e) => n + pendientesDeArea(e, yo.area).filter(p => p.tipo !== 'tareas').length, 0) : 0
+  const perfil = perfilDe(yo)
+  const misNotis = s.notificaciones.filter(n => n.area === yo.area)
+  const noLeidas = misNotis.filter(n => !n.leida).length
+  const [campana, setCampana] = useState(false)
+  const SALUDO = {
+    operativo: pendientesMias ? `Tienes ${pendientesMias} ${pendientesMias === 1 ? 'OP' : 'OP'} por confirmar. Empieza por “Lo que te toca hacer”.` : `${yo.area} está al día. Aquí ves los eventos donde participas.`,
+    coordinador: 'Sigue que cada área reciba y confirme la OP vigente. Recuerda a las que estén atrasadas.',
+    comercial: 'Lo vendido y si se está preparando a tiempo.',
+    admin: 'Calidad de la información y uso de la plataforma. Ves los eventos sin valores en pesos.',
+  }
+  const AYUDA = {
+    operativo: ['Revisa “Lo que te toca hacer”.', 'Confirma el recibido de cada OP.', 'Marca tus tareas al terminarlas.', 'Si una OP cambia, te llega un aviso.'],
+    coordinador: ['Carga la OP: la IA la lee.', 'Revisa y publica: se avisa a las áreas.', 'Recuerda a las áreas atrasadas.', 'Adjunta cotización y orden del cliente.'],
+    comercial: ['Revisa lo vendido por evento.', 'Adjunta la orden del cliente.', 'Vigila los eventos en riesgo.', 'Usa la conversación del evento.'],
+    admin: ['Gestiona usuarios y su área.', 'Ajusta las reglas de asignación.', 'Revisa la auditoría.', 'Corrige la información faltante.'],
+  }
 
   return (
     <div className="shell">
@@ -68,8 +84,8 @@ export default function App() {
             </button>))}
         </nav>
         <div className="como">
-          <b>¿Cómo funciona?</b>
-          <ol><li>Pauta carga la OP y la IA la lee.</li><li>Cada área confirma y marca sus tareas.</li><li>Si la OP cambia, se vuelve a confirmar.</li><li>El administrador gestiona usuarios y reglas.</li></ol>
+          <b>Tu trabajo aquí · {yo.area || 'Administración'}</b>
+          <ol>{AYUDA[perfil].map(t => <li key={t}>{t}</li>)}</ol>
         </div>
         <div className="perfil">
           <span className="avatar grande">{iniciales(yo.area || 'AD')}</span>
@@ -85,12 +101,26 @@ export default function App() {
         <header className="topbar">
           <div>
             {ev ? <button className="volver" onClick={() => setEventoId(null)}><Icono n="atras" s={14} />Panel de eventos</button>
-              : <><h1>{actual.titulo}</h1><span className="sub">{actual.sub}</span></>}
+              : <><h1>{actual.k === 'panel' ? `Hola, ${yo.nombre}` : actual.titulo}</h1><span className="sub">{actual.k === 'panel' ? SALUDO[perfil] : actual.sub}</span></>}
           </div>
-          <span className="hoy"><Icono n="calendario" s={14} />Hoy · {fecha(HOY)} 2027 <em>demo</em></span>
+          <div className="topbar-der">
+            <span className="hoy"><Icono n="calendario" s={14} />Hoy · {fecha(HOY)} 2027 <em>demo</em></span>
+            {yo.area && <div className="campana-wrap">
+              <button className={`campana ${noLeidas ? 'con' : ''}`} onClick={() => setCampana(!campana)} title="Notificaciones">
+                <Icono n="campana" s={18} />{noLeidas > 0 && <span className="contador">{noLeidas}</span>}</button>
+              {campana && <div className="notis" onMouseLeave={() => setCampana(false)}>
+                <div className="notis-cab"><b>Notificaciones de {yo.area}</b>{noLeidas > 0 && <a onClick={() => dispatch({ type: 'leer' })}>Marcar todo leído</a>}</div>
+                <p className="sub notis-nota">En producción llegan también por Google Chat.</p>
+                <ul>{misNotis.slice(0, 8).map(n => (
+                  <li key={n.id} className={`${n.leida ? '' : 'nueva'} ${n.tipo}`} onClick={() => { dispatch({ type: 'leer', id: n.id }); abrirEvento(n.eventoId); setCampana(false) }}>
+                    <span className="noti-punto" /><div>{n.texto}<span className="sub">{fecha(n.fecha)} · {n.fecha.slice(11)}</span></div></li>))}
+                  {!misNotis.length && <li className="sub">Sin notificaciones.</li>}</ul>
+              </div>}
+            </div>}
+          </div>
         </header>
         <main>
-          {actual.k === 'panel' && !ev && <Panel eventos={s.eventos} abrir={setEventoId} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
+          {actual.k === 'panel' && !ev && <Panel key={yo.id} s={s} yo={yo} dispatch={dispatch} abrir={setEventoId} irTareas={() => ir('tareas')} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
           {actual.k === 'panel' && ev && <Detalle key={ev.id} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} />}
           {actual.k === 'tareas' && <MisTareas yo={yo} eventos={s.eventos} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} />}
           {actual.k === 'cargar' && <CargarOP eventos={s.eventos} dispatch={dispatch} abrirEvento={abrirEvento} />}

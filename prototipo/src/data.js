@@ -164,6 +164,18 @@ export const AUDITORIA_INICIAL = [
   { fecha: '2027-03-01 08:00', usuario: 'Administrador de la plataforma', accion: 'Editó regla', detalle: 'Transmisión en vivo → Digital y Técnica' },
 ]
 
+const N = (id, area, eventoId, fecha, texto, tipo, leida = false) => ({ id, area, eventoId, fecha, texto, tipo, leida })
+export const NOTIFICACIONES_INICIALES = [
+  N('n1', 'Digital', 1, '2027-03-11 08:02', 'Nueva OP90002 (Electrodomésticos Imaginarios) en Festival Gastronómico de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
+  N('n2', 'BTL', 1, '2027-03-11 08:02', 'Nueva OP90002 (Electrodomésticos Imaginarios) en Festival Gastronómico de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
+  N('n3', 'Técnica', 1, '2027-03-11 08:02', 'Nueva OP90002 (Electrodomésticos Imaginarios) en Festival Gastronómico de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
+  N('n4', 'Radio', 1, '2027-03-11 08:02', 'Nueva OP90002 (Electrodomésticos Imaginarios) en Festival Gastronómico de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
+  N('n5', 'Técnica', 1, '2027-03-10 15:03', 'OP90001 cambió a la versión 2 en Festival Gastronómico de Ejemplo: se agregó transmisión en vivo. Revisa qué cambió y confirma.', 'cambio'),
+  N('n6', 'Digital', 1, '2027-03-10 15:03', 'OP90001 cambió a la versión 2 en Festival Gastronómico de Ejemplo: se agregó transmisión en vivo. Revisa qué cambió y confirma.', 'cambio'),
+  N('n7', 'Digital', 3, '2027-03-08 10:00', 'Nueva OP90020 (Banco Imaginario) en Feria Universitaria de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
+  N('n8', 'Pauta', 1, '2027-03-10 10:40', 'Productor BTL comentó en Festival Gastronómico de Ejemplo: “Está en la cotización COT-BTL-301, ítem 2…”', 'info', true),
+]
+
 // ---------- Lógica derivada ----------
 export function tareasDeEvento(ev) {
   const t = []
@@ -212,4 +224,20 @@ export const pesos = n => '$ ' + Math.round(n).toLocaleString('es-CO')
 export const diasHasta = f => Math.round((new Date(f) - new Date(HOY)) / 86400000)
 export const fecha = f => new Date(f.slice(0, 10) + 'T12:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })
 export const dias = n => `${n} ${n === 1 ? 'día' : 'días'}`
+export const cuando = n => n < 0 ? 'ya pasó' : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`
+
+// Lo que le falta hacer a un área en un evento, en lenguaje de acción
+export function pendientesDeArea(ev, area) {
+  const out = []
+  for (const op of opsDeArea(ev, area)) {
+    const v = ev.acuses[area]?.[op.numero], ult = op.versiones.at(-1).v
+    if (!v) out.push({ tipo: 'confirmar', op, texto: `Confirmar el recibido de ${op.numero}` })
+    else if (v < ult) out.push({ tipo: 'cambio', op, texto: `Revisar el cambio de ${op.numero} (v${v} → v${ult})` })
+  }
+  const t = tareasDeEvento(ev).filter(t => t.area === area && !ev.hechas[t.id])
+  if (t.length) out.push({ tipo: 'tareas', texto: `Completar ${t.length} ${t.length === 1 ? 'tarea' : 'tareas'}` })
+  return out
+}
+
+export const docsFaltantes = ev => ev.ops.length ? ['Cotización BTL', 'Orden del cliente'].filter(t => !ev.documentos.some(d => d.tipo === t)) : []
 export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()
