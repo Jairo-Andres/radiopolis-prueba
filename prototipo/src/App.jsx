@@ -1,112 +1,160 @@
 import { useState } from 'react'
 import { AREAS, AREAS_CON_VALORES, EVENTOS, HOY, areasDeLinea, diasHasta, diffLineas, estadoArea, pesos, tareasDeEvento } from './data.js'
 
-// Lenguaje único para los estados en toda la app
+/* ---------- Iconos (SVG inline, sin dependencias) ---------- */
+const PATHS = {
+  panel: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  tareas: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+  subir: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+  calendario: 'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18',
+  lugar: 'M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  alerta: 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
+  check: 'M20 6L9 17l-5-5',
+  reloj: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
+  candado: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  flecha: 'M9 18l6-6-6-6',
+  atras: 'M15 18l-6-6 6-6',
+  rayo: 'M13 2L3 14h9l-1 8 10-12h-9z',
+  usuario: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  cambio: 'M1 4v6h6M23 20v-6h-6M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4l-4.6 4.4A9 9 0 0 1 3.5 15',
+}
+const Icono = ({ n, s = 16 }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[n]} /></svg>
+)
+
+/* ---------- Vocabulario único ---------- */
 const ESTADOS = {
-  lista: { label: 'Lista', icono: '✓' },
-  proceso: { label: 'En proceso', icono: '…' },
-  pendiente: { label: 'Falta confirmar', icono: '!' },
-  cambio: { label: 'Hay cambios sin ver', icono: '⚠' },
-  na: { label: 'No participa', icono: '–' },
+  lista: { label: 'Lista', icono: 'check' },
+  proceso: { label: 'En proceso', icono: 'reloj' },
+  pendiente: { label: 'Falta confirmar', icono: 'alerta' },
+  cambio: { label: 'Cambios sin ver', icono: 'cambio' },
+  na: { label: 'No participa', icono: null },
 }
-
 const QUE_HACE = {
-  Comercial: 'Vende el evento y ve los valores.',
-  Pauta: 'Carga las OP y programa las emisiones.',
-  BTL: 'Produce el evento en sitio.',
-  Técnica: 'Monta los equipos.',
-  Radio: 'Emite cuñas, promos y menciones.',
-  Digital: 'Publica en redes y comunidades.',
+  Comercial: 'Vende el evento', Pauta: 'Carga OP y programa emisiones', BTL: 'Produce el evento',
+  Técnica: 'Monta los equipos', Radio: 'Emite al aire', Digital: 'Redes y contenidos',
 }
-
-function Estado({ e, detalle = false }) {
-  const s = ESTADOS[e.estado]
-  return (
-    <span className={`estado ${e.estado}`}>
-      <i>{s.icono}</i> {s.label}
-      {detalle && e.estado !== 'lista' && e.estado !== 'na' && <small>{e.texto}</small>}
-    </span>
-  )
-}
-
-function Ayuda({ children }) {
-  return <p className="ayuda">{children}</p>
-}
-
-function ComoFunciona() {
-  return (
-    <ol className="pasos">
-      <li><b>1. Pauta carga la OP</b><span>La IA lee el PDF y arma el borrador. Pauta lo revisa y lo confirma.</span></li>
-      <li><b>2. Cada área recibe sus tareas</b><span>Solo ve lo que le toca y confirma que lo recibió.</span></li>
-      <li><b>3. Todos ven quién está listo</b><span>Si una OP cambia, las áreas afectadas vuelven a confirmar.</span></li>
-    </ol>
-  )
-}
-
-function Tablero({ eventos, abrir }) {
-  const alertas = eventos.flatMap(ev => AREAS.map(a => ({ ev, a, e: estadoArea(ev, a) }))
-    .filter(x => ['pendiente', 'cambio'].includes(x.e.estado)))
-    .sort((x, y) => diasHasta(x.ev.inicio) - diasHasta(y.ev.inicio))
-
-  return (
-    <section>
-      <h1>Próximos eventos</h1>
-      <ComoFunciona />
-
-      {alertas.length > 0 && (
-        <div className="panel alerta">
-          <h3>Requiere atención ({alertas.length})</h3>
-          <ul>{alertas.slice(0, 5).map((x, i) => (
-            <li key={i}>
-              <b>{x.a}</b> en <a onClick={() => abrir(x.ev.id)}>{x.ev.nombre}</a>
-              {' '}(faltan {dias(diasHasta(x.ev.inicio))}): {x.e.texto.charAt(0).toLowerCase() + x.e.texto.slice(1)}
-            </li>))}
-          </ul>
-        </div>
-      )}
-
-      <div className="eventos">
-        {eventos.map(ev => {
-          const d = diasHasta(ev.inicio)
-          const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) })).filter(x => x.e.estado !== 'na')
-          const listas = estados.filter(x => x.e.estado === 'lista').length
-          return (
-            <article key={ev.id} className="evento" onClick={() => abrir(ev.id)}>
-              <div className="evento-cab">
-                <div>
-                  <h2>{ev.nombre}</h2>
-                  <p className="sub">{fecha(ev.inicio)}{ev.fin !== ev.inicio && ` al ${fecha(ev.fin)}`} · {ev.lugar}</p>
-                </div>
-                <div className={`faltan ${d <= 3 ? 'urgente' : ''}`}><b>{d}</b><span>{diasHasta(ev.inicio) === 1 ? "día" : "días"}</span></div>
-              </div>
-              <div className="progreso">
-                <div className="barra"><div style={{ width: `${(listas / estados.length) * 100}%` }} /></div>
-                <span>{listas} de {estados.length} áreas listas · {ev.ops.length} OP</span>
-              </div>
-              <div className="areas">
-                {estados.map(x => <div key={x.a} className="area-mini"><span>{x.a}</span><Estado e={x.e} /></div>)}
-              </div>
-              <button className="link">Ver detalle →</button>
-            </article>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
-const dias = n => `${n} ${n === 1 ? "día" : "días"}`
 const fecha = f => new Date(f + 'T12:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })
+const dias = n => `${n} ${n === 1 ? 'día' : 'días'}`
+const iniciales = a => a.slice(0, 2).toUpperCase()
 
+function Estado({ e }) {
+  const s = ESTADOS[e.estado]
+  return <span className={`badge ${e.estado}`}>{s.icono && <Icono n={s.icono} s={12} />}{s.label}</span>
+}
+
+function Cuenta({ d }) {
+  return <div className={`cuenta ${d <= 3 ? 'riesgo' : d <= 10 ? 'pronto' : ''}`}><b>{d}</b><span>{d === 1 ? 'día' : 'días'}</span></div>
+}
+
+function Anillo({ valor, total }) {
+  const p = total ? valor / total : 0, r = 22, c = 2 * Math.PI * r
+  return (
+    <svg width="56" height="56" className="anillo">
+      <circle cx="28" cy="28" r={r} className="fondo" />
+      <circle cx="28" cy="28" r={r} className="valor" strokeDasharray={c} strokeDashoffset={c * (1 - p)} />
+      <text x="28" y="32" textAnchor="middle">{valor}/{total}</text>
+    </svg>
+  )
+}
+
+/* ---------- Panel ---------- */
+function Panel({ eventos, abrir }) {
+  const ordenados = [...eventos].sort((a, b) => a.inicio.localeCompare(b.inicio))
+  const pendientes = eventos.flatMap(ev => AREAS.map(a => ({ ev, a, e: estadoArea(ev, a) })))
+    .filter(x => ['pendiente', 'cambio'].includes(x.e.estado))
+    .sort((x, y) => diasHasta(x.ev.inicio) - diasHasta(y.ev.inicio))
+  const riesgo = eventos.filter(ev => diasHasta(ev.inicio) <= 3 && AREAS.some(a => ['pendiente', 'cambio'].includes(estadoArea(ev, a).estado)))
+  const conCambios = pendientes.filter(x => x.e.estado === 'cambio').length
+  const actividad = eventos.flatMap(ev => ev.ops.flatMap(op => op.versiones.map(v => ({ ev, op, v }))))
+    .sort((a, b) => b.v.fecha.localeCompare(a.v.fecha)).slice(0, 5)
+
+  return (
+    <>
+      <div className="kpis">
+        <Kpi icono="calendario" valor={eventos.length} label="Eventos próximos" nota="En los próximos 30 días" />
+        <Kpi icono="alerta" valor={riesgo.length} label="Eventos en riesgo" nota="≤ 3 días y con áreas sin confirmar" tono={riesgo.length ? 'rojo' : ''} />
+        <Kpi icono="usuario" valor={pendientes.length} label="Confirmaciones pendientes" nota="Áreas que no han recibido la OP vigente" tono={pendientes.length ? 'ambar' : ''} />
+        <Kpi icono="cambio" valor={conCambios} label="Cambios sin ver" nota="Áreas con una versión vieja de la OP" tono={conCambios ? 'ambar' : ''} />
+      </div>
+
+      <div className="columnas">
+        <div>
+          <div className="seccion-cab"><h2>Eventos</h2><span className="sub">Ordenados por fecha</span></div>
+          <div className="lista-eventos">
+            {ordenados.map(ev => {
+              const est = AREAS.map(a => ({ a, e: estadoArea(ev, a) })).filter(x => x.e.estado !== 'na')
+              const listas = est.filter(x => x.e.estado === 'lista').length
+              return (
+                <button key={ev.id} className="fila-evento" onClick={() => abrir(ev.id)}>
+                  <Cuenta d={diasHasta(ev.inicio)} />
+                  <div className="fila-info">
+                    <b>{ev.nombre}</b>
+                    <span className="meta"><Icono n="calendario" s={13} />{fecha(ev.inicio)}{ev.fin !== ev.inicio && ` – ${fecha(ev.fin)}`}<Icono n="lugar" s={13} />{ev.lugar}</span>
+                    <div className="puntos">
+                      {est.map(x => <span key={x.a} className={`punto ${x.e.estado}`} title={`${x.a}: ${ESTADOS[x.e.estado].label}`}>{iniciales(x.a)}</span>)}
+                    </div>
+                  </div>
+                  <div className="fila-avance">
+                    <Anillo valor={listas} total={est.length} />
+                    <span className="sub">áreas listas</span>
+                  </div>
+                  <Icono n="flecha" />
+                </button>
+              )
+            })}
+          </div>
+          <p className="leyenda">
+            {['lista', 'proceso', 'pendiente', 'cambio'].map(k => <span key={k}><span className={`punto mini ${k}`} />{ESTADOS[k].label}</span>)}
+          </p>
+        </div>
+
+        <aside>
+          <div className="caja">
+            <h3><Icono n="alerta" /> Requiere atención</h3>
+            {pendientes.length === 0 && <p className="sub">Todo al día.</p>}
+            <ul className="atencion">
+              {pendientes.slice(0, 6).map((x, i) => (
+                <li key={i} onClick={() => abrir(x.ev.id)}>
+                  <span className={`avatar ${x.e.estado}`}>{iniciales(x.a)}</span>
+                  <div><b>{x.a}</b> · {x.e.texto}<span className="sub">{x.ev.nombre} · faltan {dias(diasHasta(x.ev.inicio))}</span></div>
+                </li>))}
+            </ul>
+          </div>
+          <div className="caja">
+            <h3><Icono n="reloj" /> Actividad reciente</h3>
+            <ul className="timeline">
+              {actividad.map((x, i) => (
+                <li key={i}><span className="sub">{fecha(x.v.fecha)}</span>
+                  <div><b>{x.op.numero} v{x.v.v}</b> {x.v.v > 1 ? 'ajustada' : 'emitida'}<span className="sub">{x.ev.nombre}</span></div></li>))}
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </>
+  )
+}
+
+function Kpi({ icono, valor, label, nota, tono = '' }) {
+  return (
+    <div className={`kpi ${tono}`}>
+      <div className="kpi-icono"><Icono n={icono} s={18} /></div>
+      <div><b>{valor}</b><span>{label}</span><small>{nota}</small></div>
+    </div>
+  )
+}
+
+/* ---------- Detalle ---------- */
 function Lineas({ lineas, verValores }) {
   return (
     <table>
-      <thead><tr><th>Qué se vendió</th><th>Dónde</th><th>Cantidad</th><th>Lo ejecuta</th>{verValores && <th className="num">Valor neto</th>}</tr></thead>
+      <thead><tr><th>Producto vendido</th><th>Medio</th><th className="num">Cant.</th><th>Responsable</th>{verValores && <th className="num">Valor neto</th>}</tr></thead>
       <tbody>{lineas.map((l, i) => (
         <tr key={i}>
-          <td><b>{l.formato.toLowerCase()}</b>{l.dur ? ` de ${l.dur} s` : ''}</td>
-          <td>{l.medio} · {l.programa.toLowerCase()}</td>
-          <td>{l.cant.toLocaleString('es-CO')}</td>
+          <td><b className="cap">{l.formato.toLowerCase()}</b>{l.dur ? <span className="sub"> · {l.dur} s</span> : ''}</td>
+          <td>{l.medio}<span className="sub cap">{l.programa.toLowerCase()}</span></td>
+          <td className="num">{l.cant.toLocaleString('es-CO')}</td>
           <td>{areasDeLinea(l).map(a => <span key={a} className="tag">{a}</span>)}</td>
           {verValores && <td className="num">{pesos(l.neto)}</td>}
         </tr>
@@ -115,106 +163,135 @@ function Lineas({ lineas, verValores }) {
   )
 }
 
-function Detalle({ ev, verValores, volver }) {
+function Detalle({ ev, verValores }) {
   const [tab, setTab] = useState('resumen')
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
-  const faltan = estados.filter(x => ['pendiente', 'cambio', 'proceso'].includes(x.e.estado))
+  const activas = estados.filter(x => x.e.estado !== 'na')
+  const listas = activas.filter(x => x.e.estado === 'lista').length
+  const faltan = activas.filter(x => x.e.estado !== 'lista')
+  const total = ev.ops.reduce((s, op) => s + op.versiones.at(-1).lineas.reduce((t, l) => t + l.neto, 0), 0)
 
   return (
-    <section>
-      <button className="link" onClick={volver}>← Volver a eventos</button>
-      <div className="evento-cab grande">
-        <div>
+    <>
+      <div className="hero">
+        <Cuenta d={diasHasta(ev.inicio)} />
+        <div className="hero-info">
           <h1>{ev.nombre}</h1>
-          <p className="sub">{fecha(ev.inicio)} al {fecha(ev.fin)} · {ev.lugar} · Responsable: {ev.responsable}</p>
+          <span className="meta"><Icono n="calendario" s={14} />{fecha(ev.inicio)} – {fecha(ev.fin)}<Icono n="lugar" s={14} />{ev.lugar}<Icono n="usuario" s={14} />{ev.responsable}</span>
+          <div className="chips">
+            {ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
+          </div>
         </div>
-        <div className={`faltan ${diasHasta(ev.inicio) <= 3 ? 'urgente' : ''}`}><b>{diasHasta(ev.inicio)}</b><span>{diasHasta(ev.inicio) === 1 ? "día" : "días"}</span></div>
+        <div className="hero-dato"><Anillo valor={listas} total={activas.length} /><span className="sub">áreas listas</span></div>
+        <div className="hero-dato">
+          {verValores ? <><b>{pesos(total)}</b><span className="sub">valor neto vendido</span></>
+            : <><Icono n="candado" s={20} /><span className="sub">Valores ocultos<br />para tu área</span></>}
+        </div>
       </div>
 
       <div className="tabs">
-        {[['resumen', 'Resumen'], ['ops', `Órdenes de pauta (${ev.ops.length})`], ['acuses', 'Quién recibió qué']].map(([k, t]) =>
+        {[['resumen', 'Resumen'], ['ops', `Órdenes de pauta · ${ev.ops.length}`], ['acuses', 'Registro de confirmaciones']].map(([k, t]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
       </div>
 
-      {tab === 'resumen' && <>
-        <div className={`panel ${faltan.length ? 'alerta' : 'ok'}`}>
-          {faltan.length
-            ? <><h3>Falta para que el evento esté listo</h3><ul>{faltan.map(x => <li key={x.a}><b>{x.a}:</b> {x.e.texto}</li>)}</ul></>
-            : <h3>✓ Todas las áreas están listas</h3>}
+      {tab === 'resumen' && (
+        <div className="columnas">
+          <div>
+            <div className="seccion-cab"><h2>Preparación por área</h2></div>
+            <div className="grid-areas">
+              {estados.map(({ a, e }) => (
+                <div key={a} className={`area-card ${e.estado}`}>
+                  <div className="area-cab"><span className={`avatar ${e.estado}`}>{iniciales(a)}</span><div><b>{a}</b><span className="sub">{QUE_HACE[a]}</span></div></div>
+                  <Estado e={e} />
+                  {!['lista', 'na'].includes(e.estado) && <p className="sub">{e.texto}</p>}
+                </div>))}
+            </div>
+          </div>
+          <aside>
+            <div className={`caja ${faltan.length ? 'caja-alerta' : 'caja-ok'}`}>
+              <h3><Icono n={faltan.length ? 'alerta' : 'check'} /> {faltan.length ? `Faltan ${faltan.length} áreas` : 'Evento listo'}</h3>
+              <ul className="simple">{faltan.map(x => <li key={x.a}><b>{x.a}</b>: {x.e.texto.charAt(0).toLowerCase() + x.e.texto.slice(1)}</li>)}</ul>
+            </div>
+            <div className="caja">
+              <h3><Icono n="doc" /> Documentos</h3>
+              <ul className="docs">
+                {ev.ops.map(op => <li key={op.numero}><Icono n="doc" s={14} /><div>{op.numero} · v{op.versiones.at(-1).v}<span className="sub">Orden de pauta</span></div></li>)}
+                {ev.documentos.map(d => <li key={d.nombre}><Icono n="doc" s={14} /><div>{d.nombre}<span className="sub">{d.tipo} · {fecha(d.fecha)}</span></div></li>)}
+                {!ev.documentos.length && <li className="falta"><Icono n="alerta" s={14} /><div>Falta cotización BTL y orden del cliente</div></li>}
+              </ul>
+            </div>
+          </aside>
         </div>
-        <h3>Estado por área</h3>
-        <div className="grid">{estados.map(({ a, e }) => (
-          <div key={a} className={`card borde-${e.estado}`}>
-            <b>{a}</b><small className="sub">{QUE_HACE[a]}</small>
-            <Estado e={e} detalle />
-          </div>))}
-        </div>
-        <h3>Documentos del evento</h3>
-        <Ayuda>Lo que antes estaba repartido en correos: cotización de BTL, orden del cliente y OP, en un solo lugar.</Ayuda>
-        <ul className="docs">
-          {ev.ops.map(op => <li key={op.numero}>📄 {op.numero} v{op.versiones.at(-1).v} · {op.cliente}</li>)}
-          {ev.documentos.map(d => <li key={d.nombre}>📄 {d.tipo} · {d.nombre} <small>({d.fecha})</small></li>)}
-          {!ev.documentos.length && <li className="vacio">Falta adjuntar la cotización de BTL y la orden del cliente</li>}
-        </ul>
-      </>}
+      )}
 
       {tab === 'ops' && ev.ops.map(op => {
         const vs = op.versiones, ult = vs.at(-1)
         const cambios = vs.length > 1 ? diffLineas(vs.at(-2).lineas, ult.lineas) : []
         return (
-          <div key={op.numero} className="card op">
+          <div key={op.numero} className="caja op">
             <div className="op-cab">
-              <h3>{op.numero} <span className="tag">versión {ult.v}</span></h3>
-              <span className="sub">Emitida el {fecha(ult.fecha)}</span>
+              <div><h3>{op.numero} <span className="tag">v{ult.v}</span></h3><span className="sub">{op.cliente} · {op.agencia} · {op.ejecutivo}</span></div>
+              <span className="sub">Emitida {fecha(ult.fecha)} · {vs.length} {vs.length === 1 ? 'versión' : 'versiones'}</span>
             </div>
-            <p><b>{op.cliente}</b> · agencia {op.agencia} · {op.ejecutivo}</p>
             {cambios.length > 0 && (
-              <div className="panel alerta">
-                <h4>⚠ Cambió respecto a la versión {vs.at(-2).v}</h4>
-                <ul>{cambios.map((c, i) => <li key={i}>
-                  {c.tipo === 'nueva' && <>Se agregó <b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()}) → avisar a {areasDeLinea(c.l).join(' y ')}</>}
-                  {c.tipo === 'cambio' && <><b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()}): pasó de {c.antes} a {c.l.cant}</>}
-                  {c.tipo === 'eliminada' && <>Se quitó <b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()})</>}
-                </li>)}</ul>
+              <div className="aviso">
+                <Icono n="cambio" />
+                <div><b>Cambios frente a la versión {vs.at(-2).v}</b>
+                  <ul className="simple">{cambios.map((c, i) => <li key={i}>
+                    {c.tipo === 'nueva' && <>Se agregó <b>{c.l.formato.toLowerCase()}</b> → notificar a {areasDeLinea(c.l).join(' y ')}</>}
+                    {c.tipo === 'cambio' && <><b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()}): de {c.antes} a {c.l.cant}</>}
+                    {c.tipo === 'eliminada' && <>Se quitó <b>{c.l.formato.toLowerCase()}</b></>}
+                  </li>)}</ul></div>
               </div>)}
             <Lineas lineas={ult.lineas} verValores={verValores} />
-            {verValores
-              ? <p className="num"><b>Total neto: {pesos(ult.lineas.reduce((s, l) => s + l.neto, 0))}</b></p>
-              : <Ayuda>🔒 Los valores en pesos solo los ven Comercial, Pauta y BTL.</Ayuda>}
-            {ult.nota && <Ayuda>Observaciones de la OP: {ult.nota}</Ayuda>}
+            <div className="op-pie">
+              {ult.nota && <span className="sub">Observaciones: {ult.nota}</span>}
+              {verValores ? <b>Total neto {pesos(ult.lineas.reduce((s, l) => s + l.neto, 0))}</b>
+                : <span className="sub"><Icono n="candado" s={12} /> Valores visibles solo para Comercial, Pauta y BTL</span>}
+            </div>
           </div>
         )
       })}
 
-      {tab === 'acuses' && <>
-        <Ayuda>Cada área confirma la versión que recibió. Si confirmó una versión vieja, todavía no conoce el último cambio.</Ayuda>
-        <table>
-          <thead><tr><th>Área</th>{ev.ops.map(o => <th key={o.numero}>{o.numero} (vigente: v{o.versiones.at(-1).v})</th>)}</tr></thead>
-          <tbody>{AREAS.map(a => <tr key={a}><td><b>{a}</b></td>{ev.ops.map(o => {
-            const v = ev.acuses[a]?.[o.numero], ult = o.versiones.at(-1).v
-            const toca = a === 'Comercial' || ult && o.versiones.at(-1).lineas.some(l => areasDeLinea(l).includes(a))
-            if (!toca) return <td key={o.numero} className="sub">No le aplica</td>
-            return <td key={o.numero}>{!v ? <span className="estado pendiente"><i>!</i> No ha confirmado</span>
-              : v < ult ? <span className="estado cambio"><i>⚠</i> Confirmó v{v} (vieja)</span>
-              : <span className="estado lista"><i>✓</i> Confirmó v{v}</span>}</td>
-          })}</tr>)}</tbody>
-        </table>
-      </>}
-    </section>
+      {tab === 'acuses' && (
+        <div className="caja">
+          <p className="sub">Cada área confirma la versión que recibió. Una versión vieja significa que aún no conoce el último cambio.</p>
+          <table>
+            <thead><tr><th>Área</th>{ev.ops.map(o => <th key={o.numero}>{o.numero} <span className="sub">vigente v{o.versiones.at(-1).v}</span></th>)}</tr></thead>
+            <tbody>{AREAS.map(a => <tr key={a}><td><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span></td>{ev.ops.map(o => {
+              const v = ev.acuses[a]?.[o.numero], ult = o.versiones.at(-1)
+              const toca = a === 'Comercial' || ult.lineas.some(l => areasDeLinea(l).includes(a))
+              if (!toca) return <td key={o.numero} className="sub">—</td>
+              return <td key={o.numero}>{!v ? <Estado e={{ estado: 'pendiente' }} />
+                : v < ult.v ? <span className="badge cambio"><Icono n="cambio" s={12} />Vio v{v}</span>
+                : <span className="badge lista"><Icono n="check" s={12} />Confirmó v{v}</span>}</td>
+            })}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </>
   )
 }
 
-function MiArea({ area, eventos, acusar }) {
-  const visibles = eventos.filter(ev => estadoArea(ev, area).estado !== 'na')
+/* ---------- Mis tareas ---------- */
+function MisTareas({ area, eventos, acusar }) {
+  const visibles = eventos.filter(ev => estadoArea(ev, area).estado !== 'na').sort((a, b) => a.inicio.localeCompare(b.inicio))
+  const porConfirmar = visibles.flatMap(ev => ev.ops.filter(op => {
+    const toca = area === 'Comercial' || op.versiones.at(-1).lineas.some(l => areasDeLinea(l).includes(area))
+    return toca && ev.acuses[area]?.[op.numero] !== op.versiones.at(-1).v
+  })).length
+
   return (
-    <section>
-      <h1>Tareas de {area}</h1>
-      <Ayuda>{QUE_HACE[area]} Revisa lo que te toca en cada evento y pulsa <b>“Confirmar que lo recibí”</b>. Así queda registro de quién recibió qué y cuándo.</Ayuda>
+    <>
+      <div className="intro">
+        <div><b>{porConfirmar ? `Tienes ${porConfirmar} ${porConfirmar === 1 ? 'OP' : 'OP'} por confirmar` : 'Estás al día'}</b>
+          <span className="sub">Revisa lo que le toca a {area} en cada evento y confirma. Queda registro de quién recibió qué versión y cuándo.</span></div>
+      </div>
       {visibles.map(ev => (
-        <div key={ev.id} className="card op">
+        <div key={ev.id} className="caja">
           <div className="op-cab">
-            <h3>{ev.nombre}</h3>
-            <span className={diasHasta(ev.inicio) <= 3 ? 'urgente' : 'sub'}>faltan {dias(diasHasta(ev.inicio))} · {fecha(ev.inicio)}</span>
+            <div className="evento-mini"><Cuenta d={diasHasta(ev.inicio)} /><div><h3>{ev.nombre}</h3><span className="sub">{fecha(ev.inicio)} · {ev.lugar}</span></div></div>
+            <Estado e={estadoArea(ev, area)} />
           </div>
           {ev.ops.map(op => {
             const ult = op.versiones.at(-1).v, vista = ev.acuses[area]?.[op.numero]
@@ -222,113 +299,147 @@ function MiArea({ area, eventos, acusar }) {
             if (!mias.length && area !== 'Comercial') return null
             const estado = vista === ult ? 'lista' : vista ? 'cambio' : 'pendiente'
             return (
-              <div key={op.numero} className={`bloque borde-${estado}`}>
-                <div className="op-cab">
+              <div key={op.numero} className={`tarea ${estado}`}>
+                <div className="tarea-info">
                   <b>{op.numero} · {op.cliente}</b>
-                  {estado === 'lista'
-                    ? <span className="estado lista"><i>✓</i> Recibido (v{ult})</span>
-                    : <button className="primario" onClick={() => acusar(ev.id, area, op.numero, ult)}>
-                        {estado === 'cambio' ? `⚠ La OP cambió: confirmar versión ${ult}` : 'Confirmar que lo recibí'}</button>}
+                  {mias.length > 0 && <ul className="simple">{mias.map(t => <li key={t.id} className="cap">{t.desc.toLowerCase()}</li>)}</ul>}
                 </div>
-                {mias.length > 0 && <ul className="tareas">{mias.map(t => <li key={t.id}>{t.desc}</li>)}</ul>}
+                {estado === 'lista'
+                  ? <span className="badge lista"><Icono n="check" s={12} />Confirmado v{ult}</span>
+                  : <button className={`btn ${estado === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => acusar(ev.id, area, op.numero, ult)}>
+                      {estado === 'cambio' ? `Ver cambio y confirmar v${ult}` : 'Confirmar recibido'}</button>}
               </div>
             )
           })}
         </div>
       ))}
-    </section>
+    </>
   )
 }
 
+/* ---------- Cargar OP ---------- */
 const EXTRAIDO = {
   numero: 'OP90003', fecha: '2027-03-11', cliente: 'BEBIDAS FICTICIAS DEL VALLE SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS',
-  evento_sugerido: { id: 1, nombre: 'Festival Gastronómico de Ejemplo', confianza: 0.93, motivo: 'El producto y las observaciones coinciden en nombre, fechas y lugar' },
+  evento_sugerido: { id: 1, confianza: 0.93, motivo: 'Producto y observaciones coinciden en nombre, fechas y lugar' },
   lineas: [{ medio: 'MARCA DIGITAL', programa: 'REDES SOCIALES', formato: 'REEL', dur: null, cant: 1, tarifa: 3000000, neto: 1530000 }],
-  validaciones: [['ok', 'La suma de las líneas coincide con el subtotal'], ['ok', 'OP nueva: no existía en el sistema'], ['warn', 'Se emitió 1 día antes del evento']],
+  validaciones: [['ok', 'La suma de las líneas coincide con el subtotal'], ['ok', 'Número de OP nuevo en el sistema'], ['warn', 'Emitida 1 día antes del evento']],
 }
 
 function CargarOP() {
   const [paso, setPaso] = useState(1)
+  const PASOS = ['Subir PDF', 'Revisar extracción', 'Publicar']
   return (
-    <section>
-      <h1>Cargar una OP</h1>
+    <>
       <ol className="stepper">
-        {['Subir el PDF', 'Revisar lo que leyó la IA', 'Publicar y avisar'].map((t, i) =>
-          <li key={t} className={paso === i + 1 ? 'on' : paso > i + 1 ? 'hecho' : ''}>{i + 1}. {t}</li>)}
+        {PASOS.map((t, i) => <li key={t} className={paso === i + 1 ? 'on' : paso > i + 1 ? 'hecho' : ''}>
+          <span>{paso > i + 1 ? <Icono n="check" s={14} /> : i + 1}</span>{t}</li>)}
       </ol>
-      {paso === 1 && <div className="drop" onClick={() => setPaso(2)}>
-        <b>📄 Arrastra aquí el PDF de la OP</b><br />o haz clic para elegirlo<br /><small>(en el prototipo, el clic simula la carga)</small></div>}
+      {paso === 1 && (
+        <button className="drop" onClick={() => setPaso(2)}>
+          <Icono n="subir" s={32} />
+          <b>Arrastra el PDF de la OP o haz clic para elegirlo</b>
+          <span className="sub">En el prototipo, el clic simula la carga de una OP de ejemplo</span>
+        </button>)}
       {paso === 2 && <>
-        <Ayuda>La IA propone; tú decides. Revisa los datos y el evento sugerido antes de publicar.</Ayuda>
-        <div className="grid2">
-          <div className="card">
-            <h3>{EXTRAIDO.numero} · {EXTRAIDO.cliente}</h3>
-            <p className="sub">Agencia: {EXTRAIDO.agencia} · emitida {fecha(EXTRAIDO.fecha)}</p>
-            <label className="campo">¿A qué evento pertenece?
+        <div className="aviso info"><Icono n="rayo" /><div><b>Borrador generado por IA.</b> Nada se publica hasta que lo confirmes. Revisa sobre todo el evento asignado.</div></div>
+        <div className="columnas">
+          <div className="caja">
+            <div className="op-cab"><div><h3>{EXTRAIDO.numero}</h3><span className="sub">{EXTRAIDO.cliente} · {EXTRAIDO.agencia}</span></div><span className="sub">Emitida {fecha(EXTRAIDO.fecha)}</span></div>
+            <label className="campo">Evento
               <select defaultValue="1">{EVENTOS.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}<option>+ Crear evento nuevo</option></select>
+              <span className="sub"><Icono n="rayo" s={12} /> Sugerido con {Math.round(EXTRAIDO.evento_sugerido.confianza * 100)} % de confianza: {EXTRAIDO.evento_sugerido.motivo.toLowerCase()}.</span>
             </label>
-            <small className="sub">Sugerido por la IA con {Math.round(EXTRAIDO.evento_sugerido.confianza * 100)} % de confianza: {EXTRAIDO.evento_sugerido.motivo}.</small>
+            <Lineas lineas={EXTRAIDO.lineas} verValores />
+            <details><summary>Ver JSON extraído</summary><pre>{JSON.stringify(EXTRAIDO, null, 2)}</pre></details>
           </div>
-          <div className="card">
-            <h3>Revisiones automáticas</h3>
-            <ul className="checks">{EXTRAIDO.validaciones.map(([t, v]) => <li key={v} className={t}>{t === 'ok' ? '✓' : '⚠'} {v}</li>)}</ul>
-          </div>
-        </div>
-        <h3>Líneas extraídas</h3>
-        <Lineas lineas={EXTRAIDO.lineas} verValores />
-        <details><summary>Ver datos técnicos (JSON)</summary><pre>{JSON.stringify(EXTRAIDO, null, 2)}</pre></details>
-        <div className="acciones">
-          <button className="primario" onClick={() => setPaso(3)}>Publicar y avisar a las áreas</button>
-          <button onClick={() => setPaso(1)}>Descartar</button>
+          <aside>
+            <div className="caja">
+              <h3>Validaciones automáticas</h3>
+              <ul className="checks">{EXTRAIDO.validaciones.map(([t, v]) => <li key={v} className={t}><Icono n={t === 'ok' ? 'check' : 'alerta'} s={14} />{v}</li>)}</ul>
+            </div>
+            <div className="caja">
+              <h3>Se notificará a</h3>
+              <div className="chips">{[...new Set(EXTRAIDO.lineas.flatMap(areasDeLinea))].map(a => <span key={a} className="chip">{a}</span>)}</div>
+              <span className="sub">Sin valores en pesos para áreas operativas.</span>
+            </div>
+            <div className="acciones">
+              <button className="btn primario" onClick={() => setPaso(3)}>Confirmar y publicar</button>
+              <button className="btn" onClick={() => setPaso(1)}>Descartar</button>
+            </div>
+          </aside>
         </div>
       </>}
-      {paso === 3 && <div className="panel ok">
-        <h3>✓ OP90003 publicada</h3>
-        <p>Se avisó a <b>Digital</b> por Google Chat, sin valores en pesos. Su estado queda en “Falta confirmar” hasta que confirme.</p>
-        <button onClick={() => setPaso(1)}>Cargar otra OP</button>
-      </div>}
-    </section>
+      {paso === 3 && (
+        <div className="exito">
+          <span className="exito-icono"><Icono n="check" s={28} /></span>
+          <h2>OP90003 publicada</h2>
+          <p className="sub">Se agregó al Festival Gastronómico de Ejemplo y se notificó a Digital por Google Chat.<br />Su estado será “Falta confirmar” hasta que confirme el recibido.</p>
+          <button className="btn" onClick={() => setPaso(1)}>Cargar otra OP</button>
+        </div>)}
+    </>
   )
 }
 
+/* ---------- App ---------- */
+const NAV = [
+  { k: 'panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista' },
+  { k: 'tareas', label: 'Mis tareas', icono: 'tareas', titulo: 'Mis tareas', sub: 'Lo que le toca a tu área' },
+  { k: 'cargar', label: 'Cargar OP', icono: 'subir', titulo: 'Cargar orden de pauta', sub: 'La IA lee el PDF; tú confirmas', solo: ['Pauta', 'Comercial'] },
+]
+
 export default function App() {
   const [eventos, setEventos] = useState(EVENTOS)
-  const [vista, setVista] = useState('tablero')
+  const [vista, setVista] = useState('panel')
   const [eventoId, setEventoId] = useState(null)
   const [area, setArea] = useState('Pauta')
   const verValores = AREAS_CON_VALORES.includes(area)
-  const puedeCargar = ['Pauta', 'Comercial'].includes(area)
 
   const acusar = (evId, a, op, v) => setEventos(es => es.map(ev => ev.id !== evId ? ev
     : { ...ev, acuses: { ...ev.acuses, [a]: { ...ev.acuses[a], [op]: v } } }))
-
   const ir = v => { setVista(v); setEventoId(null) }
   const ev = eventos.find(e => e.id === eventoId)
+  const actual = NAV.find(n => n.k === vista)
+  const pendientesMias = eventos.reduce((s, e) => s + (['pendiente', 'cambio'].includes(estadoArea(e, area).estado) ? 1 : 0), 0)
 
   return (
-    <div className="app">
-      <header>
-        <div className="marca">RADIOPOLIS <span>Eventos</span></div>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="logo"><span>R</span><div><b>Radiopolis</b><small>Gestión de eventos</small></div></div>
         <nav>
-          <button className={vista === 'tablero' ? 'on' : ''} onClick={() => ir('tablero')}>Eventos</button>
-          <button className={vista === 'area' ? 'on' : ''} onClick={() => ir('area')}>Mis tareas</button>
-          {puedeCargar && <button className={vista === 'cargar' ? 'on' : ''} onClick={() => ir('cargar')}>+ Cargar OP</button>}
+          {NAV.filter(n => !n.solo || n.solo.includes(area)).map(n => (
+            <button key={n.k} className={vista === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
+              <Icono n={n.icono} />{n.label}
+              {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
+            </button>))}
         </nav>
-        <label className="rol">Soy del área
-          <select value={area} onChange={e => { setArea(e.target.value); if (vista === 'cargar') ir('tablero') }}>
-            {AREAS.map(a => <option key={a}>{a}</option>)}</select>
-        </label>
-      </header>
-      <div className="demo">
-        Demo con datos ficticios · hoy es {fecha(HOY)} de 2027 · Cambia “Soy del área” para ver la app como cada equipo
-        {!verValores && ' · 🔒 esta área no ve valores en pesos'}
+        <div className="como">
+          <b>¿Cómo funciona?</b>
+          <ol><li>Pauta carga la OP y la IA la lee.</li><li>Cada área recibe sus tareas y confirma.</li><li>Si la OP cambia, se vuelve a confirmar.</li></ol>
+        </div>
+        <div className="perfil">
+          <span className="avatar grande">{iniciales(area)}</span>
+          <label>Viendo como<select value={area} onChange={e => { setArea(e.target.value); if (vista === 'cargar') ir('panel') }}>
+            {AREAS.map(a => <option key={a}>{a}</option>)}</select></label>
+        </div>
+        {!verValores && <p className="permiso"><Icono n="candado" s={12} /> Tu área no ve valores en pesos</p>}
+      </aside>
+
+      <div className="contenido">
+        <header className="topbar">
+          <div>
+            {ev
+              ? <button className="volver" onClick={() => setEventoId(null)}><Icono n="atras" s={14} />Panel de eventos</button>
+              : <><h1>{actual.titulo}</h1><span className="sub">{actual.sub}</span></>}
+          </div>
+          <span className="hoy"><Icono n="calendario" s={14} />Hoy · {fecha(HOY)} 2027 <em>demo</em></span>
+        </header>
+        <main>
+          {vista === 'panel' && !ev && <Panel eventos={eventos} abrir={setEventoId} />}
+          {vista === 'panel' && ev && <Detalle key={ev.id} ev={ev} verValores={verValores} />}
+          {vista === 'tareas' && <MisTareas area={area} eventos={eventos} acusar={acusar} />}
+          {vista === 'cargar' && <CargarOP />}
+        </main>
       </div>
-      <main>
-        {vista === 'tablero' && !ev && <Tablero eventos={eventos} abrir={setEventoId} />}
-        {vista === 'tablero' && ev && <Detalle key={ev.id} ev={ev} verValores={verValores} volver={() => setEventoId(null)} />}
-        {vista === 'area' && <MiArea area={area} eventos={eventos} acusar={acusar} />}
-        {vista === 'cargar' && <CargarOP />}
-      </main>
     </div>
   )
 }
