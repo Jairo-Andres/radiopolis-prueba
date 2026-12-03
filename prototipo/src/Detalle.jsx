@@ -202,7 +202,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
       {tab === 'acuses' && (
         <div className="caja">
           <p className="sub">Cada área confirma la versión que recibió. Una versión vieja significa que todavía no conoce el último cambio.</p>
-          {ev.ops.length ? <table>
+          {ev.ops.length ? <div className="tabla"><table>
             <thead><tr><th>Área</th>{ev.ops.map(o => <th key={o.numero}>{o.numero} <span className="sub">vigente v{o.versiones.at(-1).v}</span></th>)}</tr></thead>
             <tbody>{AREAS.map(a => <tr key={a}><td><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span></td>{ev.ops.map(o => {
               const v = ev.acuses[a]?.[o.numero], ult = o.versiones.at(-1)
@@ -211,7 +211,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                 : v < ult.v ? <span className="badge cambio"><Icono n="cambio" s={12} />Vio v{v}</span>
                 : <span className="badge lista"><Icono n="check" s={12} />Confirmó v{v}</span>}</td>
             })}</tr>)}</tbody>
-          </table> : <p className="sub">Sin OP todavía.</p>}
+          </table></div> : <p className="sub">Sin OP todavía.</p>}
         </div>
       )}
 

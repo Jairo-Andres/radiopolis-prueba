@@ -20,7 +20,10 @@ npm install
 npm run dev
 ```
 
-Abrir http://localhost:5173. El estado vive en memoria: al recargar la página se reinicia. La fecha está simulada (11 de marzo de 2027).
+Abrir http://localhost:5173. La fecha está simulada (11 de marzo de 2027).
+
+- **Datos de la demo:** se guardan en el navegador (`localStorage`), así que recargar no borra lo hecho. Para volver al inicio, usa **Reiniciar datos de la demo** en la barra lateral. Los PDF que adjuntes solo se pueden abrir mientras la pestaña siga abierta.
+- **Celular, tablet y PC:** en pantallas de hasta 1024 px la barra lateral pasa a un menú (☰). En celular aparece además una barra de navegación inferior, las tablas se desplazan de lado, los documentos se abren a pantalla completa (con un enlace "Abrir PDF aparte") y Conversaciones muestra la lista o el hilo, uno a la vez.
 
 ## Usuarios de la demo
 

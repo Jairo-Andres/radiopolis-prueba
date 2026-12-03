@@ -85,8 +85,9 @@ export function Hilo({ s, yo, hilo, dispatch, verDoc, compacto }) {
 // ---------- Bandeja de conversaciones ----------
 export default function Conversaciones({ s, yo, dispatch, verDoc, abrirEvento, hiloInicial }) {
   const [hilo, setHilo] = useState(hiloInicial?.h || 'general')
+  const [movil, setMovil] = useState(hiloInicial ? 'hilo' : 'lista') // en pantallas chicas se ve la lista o el hilo
   const [soloMios, setSoloMios] = useState(!!yo.area && yo.area !== 'Pauta')
-  useEffect(() => { if (hiloInicial) setHilo(hiloInicial.h) }, [hiloInicial])
+  useEffect(() => { if (hiloInicial) { setHilo(hiloInicial.h); setMovil('hilo') } }, [hiloInicial])
 
   const ultimo = h => mensajesDe(s, h).at(-1)
   const eventos = s.eventos
@@ -98,7 +99,7 @@ export default function Conversaciones({ s, yo, dispatch, verDoc, abrirEvento, h
   const Item = ({ h, titulo, sub, icono }) => {
     const n = noLeidos(s, yo, h), u = ultimo(h)
     return (
-      <button className={`hilo-item ${hilo === h ? 'on' : ''} ${n ? 'con' : ''}`} onClick={() => setHilo(h)}>
+      <button className={`hilo-item ${hilo === h ? 'on' : ''} ${n ? 'con' : ''}`} onClick={() => { setHilo(h); setMovil('hilo') }}>
         <span className="hilo-icono">{icono}</span>
         <div className="hilo-txt">
           <div className="hilo-fila"><b>{titulo}</b>{u && <span className="sub">{fecha(u.fecha)}</span>}</div>
@@ -111,7 +112,7 @@ export default function Conversaciones({ s, yo, dispatch, verDoc, abrirEvento, h
   }
 
   return (
-    <div className="conversaciones">
+    <div className={`conversaciones ver-${movil}`}>
       <aside className="bandeja">
         <div className="bandeja-cab">
           <b>Conversaciones</b>
@@ -125,9 +126,10 @@ export default function Conversaciones({ s, yo, dispatch, verDoc, abrirEvento, h
 
       <section className="hilo-panel">
         <div className="hilo-cab">
-          <div><h3>{ev ? ev.nombre : 'General'}</h3>
+          <button className="icono-btn solo-movil" onClick={() => setMovil('lista')} aria-label="Volver a conversaciones"><Icono n="atras" s={16} /></button>
+          <div className="hilo-titulo"><h3>{ev ? ev.nombre : 'General'}</h3>
             <span className="sub">{ev ? `Participan: ${AREAS.filter(a => a === 'Pauta' || opsDeArea(ev, a).length).join(', ')}` : 'Avisos que no son de un evento: cambios de proceso, proveedores, reglas.'}</span></div>
-          {ev && <button className="btn chico" onClick={() => abrirEvento(ev.id)}>Ver evento <Icono n="flecha" s={12} /></button>}
+          {ev && <button className="btn chico" onClick={() => abrirEvento(ev.id)}><span className="txt-largo">Ver evento</span> <Icono n="flecha" s={12} /></button>}
         </div>
         <Hilo s={s} yo={yo} hilo={hilo} dispatch={dispatch} verDoc={verDoc} />
       </section>

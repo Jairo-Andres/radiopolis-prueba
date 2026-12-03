@@ -67,7 +67,7 @@ export default function Admin({ estado, dispatch }) {
         <div className="caja">
           <div className="caja-cab"><p className="sub">Quién entra a la plataforma, de qué área es y con qué rol. Desactivar no borra su historial.</p>
             <button className="btn primario" onClick={() => setEditU(VACIO_U)}><Icono n="mas" s={14} />Nuevo usuario</button></div>
-          <table>
+          <div className="tabla"><table>
             <thead><tr><th>Usuario</th><th>Área</th><th>Rol</th><th>Ve valores $</th><th>Estado</th><th></th></tr></thead>
             <tbody>{usuarios.map(u => (
               <tr key={u.id} className={u.activo ? '' : 'inactivo'}>
@@ -78,13 +78,13 @@ export default function Admin({ estado, dispatch }) {
                 <td>{u.activo ? <span className="badge lista">Activo</span> : <span className="badge na">Inactivo</span>}</td>
                 <td className="num"><button className="btn chico" onClick={() => setEditU(u)}>Editar</button></td>
               </tr>))}</tbody>
-          </table>
+          </table></div>
         </div>)}
 
       {tab === 'areas' && (
         <div className="caja">
           <p className="sub">Permisos fijados por la regla de negocio. En la propuesta de largo plazo se aplican en la base de datos con Row Level Security, no solo en la pantalla.</p>
-          <table>
+          <div className="tabla"><table>
             <thead><tr><th>Área</th><th>Qué hace</th><th>Ve valores $</th><th>Carga OP</th><th>Crea eventos</th><th>Adjunta documentos</th><th>Usuarios</th></tr></thead>
             <tbody>{AREAS.map(a => (
               <tr key={a}>
@@ -94,7 +94,7 @@ export default function Admin({ estado, dispatch }) {
                   <td key={i}>{p.includes(a) ? <Icono n="check" s={15} /> : <span className="sub">—</span>}</td>)}
                 <td>{usuarios.filter(u => u.area === a && u.activo).length}</td>
               </tr>))}</tbody>
-          </table>
+          </table></div>
         </div>)}
 
       {tab === 'reglas' && (
@@ -102,7 +102,7 @@ export default function Admin({ estado, dispatch }) {
           <div className="caja">
             <div className="caja-cab"><p className="sub">Cada línea de una OP se compara con las reglas en orden; la primera que coincide define qué áreas reciben la tarea. Cambiar una regla actualiza las tareas de todos los eventos.</p>
               <button className="btn primario" onClick={() => setEditR({ campo: 'formato', contiene: '', areas: [], nota: '' })}><Icono n="mas" s={14} />Nueva regla</button></div>
-            <table>
+            <div className="tabla"><table>
               <thead><tr><th>#</th><th>Condición</th><th>Asigna a</th><th></th></tr></thead>
               <tbody>{reglas.map((r, i) => (
                 <tr key={r.id}>
@@ -116,7 +116,7 @@ export default function Admin({ estado, dispatch }) {
                     <button className="icono-btn rojo" title="Eliminar" onClick={() => dispatch({ type: 'borrarRegla', id: r.id })}><Icono n="basura" s={14} /></button>
                   </td>
                 </tr>))}</tbody>
-            </table>
+            </table></div>
           </div>
           <aside className="caja">
             <h3>Vista previa con las OP reales</h3>
@@ -133,10 +133,10 @@ export default function Admin({ estado, dispatch }) {
         <div className="caja">
           <div className="caja-cab"><p className="sub">Registro inmutable de quién hizo qué y cuándo. Responde a “nadie puede confirmar quién recibió qué información ni cuándo”.</p>
             <label className="buscador chico"><Icono n="buscar" s={14} /><input value={filtroAud} onChange={e => setFiltroAud(e.target.value)} placeholder="Filtrar por usuario, acción u OP…" /></label></div>
-          <table>
+          <div className="tabla"><table>
             <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
             <tbody>{aud.map((a, i) => <tr key={i}><td className="nowrap">{a.fecha.slice(5).replace('-', '/')}</td><td>{a.usuario}</td><td><span className="tag">{a.accion}</span></td><td>{a.detalle}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </div>)}
 
       {editU && <FormUsuario inicial={editU} cerrar={() => setEditU(null)} guardar={u => dispatch({ type: 'guardarUsuario', usuario: u })} />}

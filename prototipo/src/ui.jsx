@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { areasDeLinea, fecha, pesos } from './data.js'
 
 const PATHS = {
@@ -24,6 +24,9 @@ const PATHS = {
   basura: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   arriba: 'M18 15l-6-6-6 6',
   abajo: 'M6 9l6 6 6-6',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  cerrar: 'M18 6L6 18M6 6l12 12',
+  externo: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3',
   enviar: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
   campana: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
 }
@@ -60,12 +63,18 @@ export function Anillo({ valor, total }) {
 }
 
 export function Modal({ titulo, sub, cerrar, children, ancho = 1000, alto }) {
+  useEffect(() => {
+    const tecla = e => e.key === 'Escape' && cerrar()
+    document.addEventListener('keydown', tecla)
+    document.body.style.overflow = 'hidden' // evita que el fondo se desplace en el celular
+    return () => { document.removeEventListener('keydown', tecla); document.body.style.overflow = '' }
+  }, [])
   return (
     <div className="modal-fondo" onClick={cerrar}>
-      <div className="modal" style={{ width: `min(${ancho}px, 100%)`, height: alto }} onClick={e => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" style={{ width: `min(${ancho}px, 100%)`, height: alto }} onClick={e => e.stopPropagation()}>
         <div className="modal-cab">
           <div><h3>{titulo}</h3>{sub && <span className="sub">{sub}</span>}</div>
-          <button className="btn" onClick={cerrar}>Cerrar</button>
+          <button className="btn" onClick={cerrar}><Icono n="cerrar" s={14} /><span className="txt-cerrar">Cerrar</span></button>
         </div>
         {children}
       </div>
@@ -75,7 +84,7 @@ export function Modal({ titulo, sub, cerrar, children, ancho = 1000, alto }) {
 
 export function Lineas({ lineas, verValores }) {
   return (
-    <table>
+    <div className="tabla"><table>
       <thead><tr><th>Producto vendido</th><th>Medio</th><th className="num">Cant.</th><th>Responsable</th>{verValores && <th className="num">Valor neto</th>}</tr></thead>
       <tbody>{lineas.map((l, i) => {
         const areas = areasDeLinea(l)
@@ -88,7 +97,7 @@ export function Lineas({ lineas, verValores }) {
             {verValores && <td className="num">{pesos(l.neto)}</td>}
           </tr>)
       })}</tbody>
-    </table>
+    </table></div>
   )
 }
 
@@ -118,13 +127,13 @@ export function HojaDoc({ doc, verValores }) {
       <div className="hoja-cab"><b>{doc.tipo.toUpperCase()}</b><span>{doc.nombre} · {doc.fecha}</span></div>
       <p className="sub">Elaborado por {doc.autor}. {doc.resumen}</p>
       {doc.items.length > 0 ? (
-        <table>
+        <div className="tabla"><table>
           <thead><tr><th>#</th><th>Requerimiento</th>{doc.conValores && <th className="num">Cant.</th>}<th>Áreas involucradas</th>{valores && <th className="num">Valor</th>}</tr></thead>
           <tbody>{doc.items.map((it, i) => <tr key={i}><td>{i + 1}</td><td>{it.desc}</td>
             {doc.conValores && <td className="num">{it.cant?.toLocaleString('es-CO')} {it.unidad}</td>}
             <td>{it.areas.map(x => <span key={x} className="tag">{x}</span>)}</td>
             {valores && <td className="num">{pesos(it.cant * it.vu)}</td>}</tr>)}</tbody>
-        </table>) : <p className="sub">Documento adjuntado manualmente: el detalle está en el PDF.</p>}
+        </table></div>) : <p className="sub">Documento adjuntado manualmente: el detalle está en el PDF.</p>}
       {valores && total > 0 && <p className="num"><b>Costo de producción {pesos(total)}</b></p>}
     </div>
   )
@@ -144,13 +153,14 @@ export function Visor({ doc, cerrar, verValores }) {
         <button className={modo === 'pdf' ? 'on' : ''} onClick={() => setModo('pdf')}>Documento original (PDF)</button>
         <button className={modo === 'sistema' ? 'on' : ''} onClick={() => setModo('sistema')}>Datos que leyó el sistema</button>
         {esOP && <span className="sub">Emitida el {fecha(doc.version.fecha)}</span>}
+        {modo === 'pdf' && src && !bloqueado && <a className="abrir-pdf" href={src} target="_blank" rel="noreferrer"><Icono n="externo" s={13} />Abrir PDF aparte</a>}
       </div>
       <div className="modal-cuerpo">
         {modo === 'sistema' && (esOP ? <HojaOP op={doc.op} version={doc.version} verValores={verValores} /> : <HojaDoc doc={doc.doc} verValores={verValores} />)}
         {modo === 'pdf' && (
           bloqueado ? <div className="vacio-doc"><Icono n="candado" s={28} /><b>El PDF original incluye valores en pesos</b><span className="sub">Solo Comercial, Pauta y BTL lo pueden abrir. Tu área ve los datos leídos por el sistema, sin valores.</span><button className="btn" onClick={() => setModo('sistema')}>Ver datos sin valores</button></div>
             : src ? <iframe title={titulo} src={src} />
-            : <div className="vacio-doc"><Icono n="doc" s={28} /><b>Este documento no tiene PDF</b></div>
+            : <div className="vacio-doc"><Icono n="doc" s={28} /><b>Este documento no tiene PDF</b><span className="sub">Los PDF que adjuntas en la demo solo viven mientras la pestaña esté abierta.</span></div>
         )}
       </div>
     </Modal>

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from 'react'
 import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea } from './data.js'
-import { estadoInicial, reducer } from './store.js'
+import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
 import Detalle from './Detalle.jsx'
@@ -31,9 +31,10 @@ function NuevoEvento({ cerrar, crear }) {
 }
 
 export default function App() {
-  const [s, dispatch] = useReducer(reducer, estadoInicial)
+  const [s, dispatch] = useReducer(reducer, null, cargarEstado)
+  useEffect(() => { guardarEstado(s) }, [s])
   configurarReglas(s.reglas)
-  const yo = s.usuarios.find(u => u.id === s.usuarioId)
+  const yo = s.usuarios.find(u => u.id === s.usuarioId && u.activo) || s.usuarios.find(u => u.activo)
   const esAdmin = yo.rol === 'admin'
   const verValores = AREAS_CON_VALORES.includes(yo.area)
   const [vista, setVista] = useState('panel')
@@ -41,22 +42,24 @@ export default function App() {
   const [doc, setDoc] = useState(null)
   const [hiloInicial, setHiloInicial] = useState(null)
   const [nuevo, setNuevo] = useState(false)
+  const [menu, setMenu] = useState(false)
 
   const NAV = [
-    { k: 'panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista', ver: true },
-    { k: 'tareas', label: 'Mis tareas', icono: 'tareas', titulo: `Mis tareas · ${yo.area}`, sub: 'Lo que le toca a tu área en cada evento', ver: !!yo.area },
-    { k: 'conversaciones', label: 'Conversaciones', icono: 'chat', titulo: 'Conversaciones', sub: 'Canal general y un hilo por evento. Usa @Área para avisar a un área.', ver: true },
-    { k: 'cargar', label: 'Cargar OP', icono: 'subir', titulo: 'Cargar orden de pauta', sub: 'La IA lee el PDF; tú confirmas', ver: PERMISOS.cargarOP.includes(yo.area) },
-    { k: 'admin', label: 'Administración', icono: 'engranaje', titulo: 'Administración', sub: 'Usuarios, permisos, reglas de asignación y auditoría', ver: esAdmin },
+    { k: 'panel', corto: 'Panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista', ver: true },
+    { k: 'tareas', corto: 'Tareas', label: 'Mis tareas', icono: 'tareas', titulo: `Mis tareas · ${yo.area}`, sub: 'Lo que le toca a tu área en cada evento', ver: !!yo.area },
+    { k: 'conversaciones', corto: 'Chat', label: 'Conversaciones', icono: 'chat', titulo: 'Conversaciones', sub: 'Canal general y un hilo por evento. Usa @Área para avisar a un área.', ver: true },
+    { k: 'cargar', corto: 'Cargar OP', label: 'Cargar OP', icono: 'subir', titulo: 'Cargar orden de pauta', sub: 'La IA lee el PDF; tú confirmas', ver: PERMISOS.cargarOP.includes(yo.area) },
+    { k: 'admin', corto: 'Admin', label: 'Administración', icono: 'engranaje', titulo: 'Administración', sub: 'Usuarios, permisos, reglas de asignación y auditoría', ver: esAdmin },
   ].filter(n => n.ver)
 
   const actual = NAV.find(n => n.k === vista) || NAV[0]
   useEffect(() => { if (!NAV.some(n => n.k === vista)) { setVista('panel'); setEventoId(null) } }, [s.usuarioId])
   useEffect(() => { if (s.ultimoEvento) { setVista('panel'); setEventoId(s.ultimoEvento) } }, [s.ultimoEvento])
 
-  const ir = v => { setVista(v); setEventoId(null) }
-  const abrirEvento = id => { setVista('panel'); setEventoId(id) }
-  const abrirHilo = h => { setVista('conversaciones'); setEventoId(null); setHiloInicial({ h, t: Date.now() }) }
+  const arriba = () => window.scrollTo({ top: 0 })
+  const ir = v => { setVista(v); setEventoId(null); setMenu(false); arriba() }
+  const abrirEvento = id => { setVista('panel'); setEventoId(id); arriba() }
+  const abrirHilo = h => { setVista('conversaciones'); setEventoId(null); setHiloInicial({ h, t: Date.now() }); arriba() }
   const sinLeer = totalNoLeidos(s, yo)
   const ev = vista === 'panel' && s.eventos.find(e => e.id === eventoId)
   const pendientesMias = yo.area ? s.eventos.reduce((n, e) => n + pendientesDeArea(e, yo.area).filter(p => p.tipo !== 'tareas').length, 0) : 0
@@ -64,6 +67,11 @@ export default function App() {
   const misNotis = s.notificaciones.filter(n => n.area === yo.area)
   const noLeidas = misNotis.filter(n => !n.leida).length
   const [campana, setCampana] = useState(false)
+  useEffect(() => {
+    const tecla = e => { if (e.key === 'Escape') { setMenu(false); setCampana(false) } }
+    document.addEventListener('keydown', tecla)
+    return () => document.removeEventListener('keydown', tecla)
+  }, [])
   const SALUDO = {
     operativo: pendientesMias ? `Tienes ${pendientesMias} ${pendientesMias === 1 ? 'OP' : 'OP'} por confirmar. Empieza por “Lo que te toca hacer”.` : `${yo.area} está al día. Aquí ves los eventos donde participas.`,
     coordinador: 'Sigue que cada área reciba y confirme la OP vigente. Recuerda a las que estén atrasadas.',
@@ -78,9 +86,11 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={`shell ${menu ? 'menu-abierto' : ''}`}>
+      {menu && <div className="velo" onClick={() => setMenu(false)} />}
       <aside className="sidebar">
-        <div className="logo"><span>R</span><div><b>Radiopolis</b><small>Gestión de eventos</small></div></div>
+        <div className="logo"><span>R</span><div><b>Radiopolis</b><small>Gestión de eventos</small></div>
+          <button className="cerrar-menu" onClick={() => setMenu(false)} aria-label="Cerrar menú"><Icono n="cerrar" s={18} /></button></div>
         <nav>
           {NAV.map(n => (
             <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
@@ -96,25 +106,39 @@ export default function App() {
         <div className="perfil">
           <span className="avatar grande">{iniciales(yo.area || 'AD')}</span>
           <label>Viendo como (demo)
-            <select value={s.usuarioId} onChange={e => dispatch({ type: 'cambiarUsuario', id: Number(e.target.value) })}>
+            <select value={s.usuarioId} onChange={e => { dispatch({ type: 'cambiarUsuario', id: Number(e.target.value) }); setMenu(false) }}>
               {s.usuarios.filter(u => u.activo).map(u => <option key={u.id} value={u.id}>{u.nombre}{u.area ? ` · ${u.area}` : ' · Admin'}</option>)}
             </select></label>
         </div>
         {!verValores && <p className="permiso"><Icono n="candado" s={12} /> Este usuario no ve valores en pesos</p>}
+        <button className="reiniciar" onClick={() => { if (confirm('¿Volver a los datos iniciales de la demo? Se pierden los cambios hechos.')) { dispatch({ type: 'reiniciar' }); ir('panel') } }}>
+          <Icono n="cambio" s={12} />Reiniciar datos de la demo</button>
       </aside>
+
+      <nav className="nav-movil">
+        {NAV.map(n => (
+          <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
+            <span className="nav-icono"><Icono n={n.icono} s={20} />
+              {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
+              {n.k === 'conversaciones' && sinLeer > 0 && <span className="contador">{sinLeer}</span>}</span>
+            {n.corto}
+          </button>))}
+      </nav>
 
       <div className="contenido">
         <header className="topbar">
-          <div>
+          <button className="menu-btn" onClick={() => setMenu(true)} aria-label="Abrir menú"><Icono n="menu" s={20} /></button>
+          <div className="topbar-titulo">
             {ev ? <button className="volver" onClick={() => setEventoId(null)}><Icono n="atras" s={14} />Panel de eventos</button>
               : <><h1>{actual.k === 'panel' ? `Hola, ${yo.nombre}` : actual.titulo}</h1><span className="sub">{actual.k === 'panel' ? SALUDO[perfil] : actual.sub}</span></>}
           </div>
           <div className="topbar-der">
-            <span className="hoy"><Icono n="calendario" s={14} />Hoy · {fecha(HOY)} 2027 <em>demo</em></span>
+            <span className="hoy"><Icono n="calendario" s={14} /><span className="hoy-txt">Hoy · </span>{fecha(HOY)}<span className="hoy-txt"> 2027</span> <em>demo</em></span>
             {yo.area && <div className="campana-wrap">
               <button className={`campana ${noLeidas ? 'con' : ''}`} onClick={() => setCampana(!campana)} title="Notificaciones">
                 <Icono n="campana" s={18} />{noLeidas > 0 && <span className="contador">{noLeidas}</span>}</button>
-              {campana && <div className="notis" onMouseLeave={() => setCampana(false)}>
+              {campana && <div className="velo transparente" onClick={() => setCampana(false)} />}
+              {campana && <div className="notis">
                 <div className="notis-cab"><b>Notificaciones de {yo.area}</b>{noLeidas > 0 && <a onClick={() => dispatch({ type: 'leer' })}>Marcar todo leído</a>}</div>
                 <p className="sub notis-nota">En producción llegan también por Google Chat.</p>
                 <ul>{misNotis.slice(0, 8).map(n => (

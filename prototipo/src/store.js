@@ -13,6 +13,19 @@ export const estadoInicial = {
   usuarioId: 3, // empieza como Analista de Pauta
 }
 
+// La demo se guarda en el navegador para que un recargo no borre lo hecho
+const CLAVE = 'radiopolis-demo-v1'
+export function cargarEstado() {
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE))
+    if (!g?.eventos) return estadoInicial
+    // Los PDF adjuntados (blob:) no sobreviven a un recargo
+    return { ...estadoInicial, ...g, ultimoEvento: undefined,
+      eventos: g.eventos.map(e => ({ ...e, documentos: e.documentos.map(d => d.pdf?.startsWith('blob:') ? { ...d, pdf: null } : d) })) }
+  } catch { return estadoInicial }
+}
+export function guardarEstado(s) { try { localStorage.setItem(CLAVE, JSON.stringify(s)) } catch { /* sin espacio o modo privado */ } }
+
 const ahora = () => `${HOY} ${new Date().toTimeString().slice(0, 5)}`
 const conAuditoria = (s, usuario, accion, detalle) => ({ ...s, auditoria: [{ fecha: ahora(), usuario, accion, detalle }, ...s.auditoria] })
 // En producción estas notificaciones salen por Google Chat vía n8n; aquí se ven en la campana
@@ -25,6 +38,9 @@ export function reducer(s, a) {
   const yo = s.usuarios.find(u => u.id === s.usuarioId)
   const ev = a.eventoId && s.eventos.find(e => e.id === a.eventoId)
   switch (a.type) {
+    case 'reiniciar':
+      return { ...estadoInicial, usuarioId: s.usuarioId }
+
     case 'cambiarUsuario':
       return { ...s, usuarioId: a.id }
 
