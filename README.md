@@ -28,6 +28,7 @@ Abrir http://localhost:5173.
 2. **Clic en "Festival Gastronómico de Ejemplo":** OP del evento, cambios entre la v1 y la v2 de OP90001, documentos adjuntos y registro de acuses.
 3. **"Viendo como" (abajo en la barra lateral) → Técnica, Radio o Digital:** los valores en pesos desaparecen (solo Comercial, Pauta y BTL los ven).
 4. **"Mis tareas":** tareas del área por OP; el botón "Confirmar que lo recibí" registra el acuse de la última versión.
-5. **"Cargar OP"** (como Pauta o Comercial): simula la extracción con IA → borrador con evento sugerido y validaciones → confirmación humana.
+5. **Botones "Ver OP" y la lista de Documentos:** abren el visor con los datos leídos por el sistema o el PDF original del CRM (bloqueado para áreas que no ven pesos), y la cotización BTL u orden del cliente.
+6. **"Cargar OP"** (como Pauta o Comercial): simula la extracción con IA → borrador con evento sugerido y validaciones → confirmación humana.
 
 La fecha actual está simulada (11 de marzo de 2027) para que el festival quede a un día. El estado vive en memoria: al recargar se reinicia.

@@ -46,26 +46,42 @@ export const EVENTOS = [
     inicio: '2027-03-12', fin: '2027-03-14',
     lugar: 'Parque Central de Ejemplo, Bogotá',
     responsable: 'Analista de Pauta',
+    descripcion: 'Festival de tres días con stands de comida, tarima de música en vivo y zona de marcas. Dos patrocinadores: Bebidas Ficticias del Valle (principal) y Electrodomésticos Imaginarios (segundo). La campaña en radio y redes arranca el 1 de marzo y la activación BTL se hace en el parque durante el festival.',
+    horario: 'Montaje 11 mar desde las 14:00 · Apertura 12–14 mar, 11:00 a 21:00',
     ops: [
       {
         numero: 'OP90001', cliente: 'BEBIDAS FICTICIAS DEL VALLE SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS',
-        ordenCliente: '55001-1', ejecutivo: 'Ejecutivo Comercial 1',
+        ordenCliente: '55001-1', ejecutivo: 'Ejecutivo Comercial 1', periodo: '1 al 14 de marzo',
+        descripcion: 'Patrocinio principal: campaña de expectativa en Emisora A y B (promos, cuñas y menciones en el programa de la mañana), dos reels en redes, transmisión en vivo desde el festival y activación de marca BTL en el parque.',
         versiones: [
-          { v: 1, fecha: '2027-03-05', nota: 'Versión inicial (inventada para el prototipo)', lineas: lineasOP90001v1 },
-          { v: 2, fecha: '2027-03-10', nota: '08 MAR ajuste de productos solicitado por la agencia. 10 MAR legalización PW90001.', lineas: lineasOP90001v2 },
+          { v: 1, fecha: '2027-03-05', nota: 'Versión inicial (inventada para el prototipo).', lineas: lineasOP90001v1 },
+          { v: 2, fecha: '2027-03-10', nota: '08 MAR ajuste de productos solicitado por la agencia. 10 MAR legalización de la propuesta PW90001 con aprobación del cliente para facturación.', lineas: lineasOP90001v2, pdf: 'docs/OP90001-v2.pdf' },
         ],
       },
       {
         numero: 'OP90002', cliente: 'ELECTRODOMÉSTICOS IMAGINARIOS SAS', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA',
-        ordenCliente: '7720-3', ejecutivo: 'Ejecutivo Comercial 2',
+        ordenCliente: '7720-3', ejecutivo: 'Ejecutivo Comercial 2', periodo: '8 al 14 de marzo',
+        descripcion: 'Segundo patrocinador: promos en Emisora A, menciones en el programa de la tarde de Emisora B, un video en TikTok, 5.000 mensajes a comunidades de WhatsApp y un stand BTL dentro del festival.',
         versiones: [
-          { v: 1, fecha: '2027-03-11', nota: 'Segundo patrocinador del evento. 11 MAR legalización PW90002.', lineas: lineasOP90002 },
+          { v: 1, fecha: '2027-03-11', nota: 'Segundo patrocinador del evento. 11 MAR legalización de la propuesta PW90002 con aprobación del cliente para facturación.', lineas: lineasOP90002, pdf: 'docs/OP90002-v1.pdf' },
         ],
       },
     ],
     documentos: [
-      { tipo: 'Cotización BTL', nombre: 'COT-BTL-301.pdf', fecha: '2027-03-02' },
-      { tipo: 'Orden del cliente', nombre: 'OC-55001-1.pdf', fecha: '2027-03-04' },
+      { tipo: 'Cotización BTL', nombre: 'COT-BTL-301', fecha: '2027-03-02', autor: 'Productor BTL',
+        resumen: 'Lo que BTL va a montar y cuánto cuesta producirlo.',
+        items: [
+          ['Tarima 8×6 m con techo', 'Técnica · BTL'], ['Sonido e iluminación para tarima (rider adjunto)', 'Técnica'],
+          ['Stand de marca 3×3 m — Bebidas Ficticias', 'BTL'], ['Stand de marca 3×3 m — Electrodomésticos Imaginarios', 'BTL'],
+          ['Punto de conexión a internet para transmisión en vivo', 'Técnica · Digital'], ['4 impulsadores y 1 coordinador por día', 'BTL'],
+          ['Entrega de 3.000 muestras de bebida', 'BTL'],
+        ] },
+      { tipo: 'Orden del cliente', nombre: 'OC-55001-1', fecha: '2027-03-04', autor: 'Agencia Ejemplo de Medios',
+        resumen: 'Lo que el cliente pidió explícitamente para su patrocinio.',
+        items: [
+          ['Logo en tarima y en piezas digitales del festival', 'BTL · Digital'], ['Mención del patrocinador en cada presentación en tarima', 'Radio · BTL'],
+          ['Transmisión en vivo el sábado 13 a las 17:00', 'Digital · Técnica'], ['Informe con fotos y métricas al cierre', 'Digital · Comercial'],
+        ] },
     ],
     // acuses: qué versión de cada OP confirmó cada área
     acuses: {
@@ -81,19 +97,27 @@ export const EVENTOS = [
   {
     id: 2, nombre: 'Concierto Parque Norte (ficticio)', inicio: '2027-03-20', fin: '2027-03-20',
     lugar: 'Parque Norte de Ejemplo, Medellín', responsable: 'Analista de Pauta',
-    ops: [{ numero: 'OP90010', cliente: 'TELEFONÍA INVENTADA SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS', ordenCliente: '991-2', ejecutivo: 'Ejecutivo Comercial 3',
+    descripcion: 'Concierto gratuito de una noche con tres artistas locales. Un solo patrocinador con campaña de cuñas en radio y activación de marca en la entrada.',
+    horario: 'Montaje 20 mar desde las 08:00 · Concierto 18:00 a 23:00',
+    ops: [{ numero: 'OP90010', cliente: 'TELEFONÍA INVENTADA SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS', ordenCliente: '991-2', ejecutivo: 'Ejecutivo Comercial 3', periodo: '1 al 20 de marzo',
+      descripcion: 'Patrocinio único: 80 cuñas de 30 s en Emisora A y activación BTL en la entrada del concierto.',
       versiones: [{ v: 1, fecha: '2027-03-01', nota: 'Patrocinador principal.', lineas: [
         { medio: 'EMISORA A FM', programa: 'MUSICAL', formato: 'CUÑA', dur: 30, cant: 80, tarifa: 650000, neto: 4680000 },
         { medio: 'MARCA DIGITAL', programa: 'BTL', formato: 'EVENTO BTL', dur: null, cant: 1, tarifa: 25000000, neto: 22500000 },
       ] }] }],
-    documentos: [{ tipo: 'Cotización BTL', nombre: 'COT-BTL-310.pdf', fecha: '2027-02-25' }],
+    documentos: [{ tipo: 'Cotización BTL', nombre: 'COT-BTL-310', fecha: '2027-02-25', autor: 'Productor BTL',
+      resumen: 'Montaje de la activación en la entrada.',
+      items: [['Carpa 6×3 m con branding', 'BTL'], ['Pantalla LED 3×2 m', 'Técnica'], ['6 impulsadores', 'BTL']] }],
     acuses: { Comercial: { OP90010: 1 }, Pauta: { OP90010: 1 }, BTL: { OP90010: 1 }, Técnica: { OP90010: 1 }, Radio: { OP90010: 1 }, Digital: {} },
     tareasHechas: { Pauta: 1, Radio: 1, BTL: 2, Técnica: 2 },
   },
   {
     id: 3, nombre: 'Feria Universitaria (ficticia)', inicio: '2027-04-02', fin: '2027-04-03',
     lugar: 'Campus de Ejemplo, Cali', responsable: 'Analista de Pauta',
-    ops: [{ numero: 'OP90020', cliente: 'BANCO IMAGINARIO SA', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA', ordenCliente: '4410-1', ejecutivo: 'Ejecutivo Comercial 1',
+    descripcion: 'Feria de dos días para estudiantes. Por ahora solo hay contenido digital vendido; falta definir si habrá activación BTL.',
+    horario: 'Por confirmar',
+    ops: [{ numero: 'OP90020', cliente: 'BANCO IMAGINARIO SA', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA', ordenCliente: '4410-1', ejecutivo: 'Ejecutivo Comercial 1', periodo: '20 mar al 3 abr',
+      descripcion: 'Tres reels en redes de la marca digital promocionando la feria.',
       versiones: [{ v: 1, fecha: '2027-03-08', nota: '', lineas: [
         { medio: 'MARCA DIGITAL', programa: 'REDES SOCIALES', formato: 'REEL', dur: null, cant: 3, tarifa: 3000000, neto: 4590000 },
       ] }] }],

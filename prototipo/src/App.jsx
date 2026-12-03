@@ -91,6 +91,7 @@ function Panel({ eventos, abrir }) {
                   <Cuenta d={diasHasta(ev.inicio)} />
                   <div className="fila-info">
                     <b>{ev.nombre}</b>
+                    <p className="resumen">{ev.descripcion}</p>
                     <span className="meta"><Icono n="calendario" s={13} />{fecha(ev.inicio)}{ev.fin !== ev.inicio && ` – ${fecha(ev.fin)}`}<Icono n="lugar" s={13} />{ev.lugar}</span>
                     <div className="puntos">
                       {est.map(x => <span key={x.a} className={`punto ${x.e.estado}`} title={`${x.a}: ${ESTADOS[x.e.estado].label}`}>{iniciales(x.a)}</span>)}
@@ -145,6 +146,69 @@ function Kpi({ icono, valor, label, nota, tono = '' }) {
   )
 }
 
+/* ---------- Visor de documentos ---------- */
+function HojaOP({ op, version, verValores }) {
+  const neto = version.lineas.reduce((s, l) => s + l.neto, 0)
+  return (
+    <div className="hoja">
+      <div className="hoja-cab"><b>RADIOPOLIS</b><span>ORDEN No. {op.numero} · versión {version.v}</span></div>
+      <dl className="hoja-datos">
+        <dt>Anunciante</dt><dd>{op.cliente}</dd><dt>Fecha</dt><dd>{version.fecha}</dd>
+        <dt>Agencia</dt><dd>{op.agencia}</dd><dt>Orden cliente</dt><dd>{op.ordenCliente}</dd>
+        <dt>Asignado a</dt><dd>{op.ejecutivo}</dd><dt>Periodo</dt><dd>{op.periodo}</dd>
+      </dl>
+      <Lineas lineas={version.lineas} verValores={verValores} />
+      {verValores && <p className="num"><b>Subtotal neto {pesos(neto)}</b></p>}
+      <p className="hoja-obs"><b>Observaciones:</b> {version.nota || '—'}</p>
+    </div>
+  )
+}
+
+function HojaDoc({ doc }) {
+  return (
+    <div className="hoja">
+      <div className="hoja-cab"><b>{doc.tipo.toUpperCase()}</b><span>{doc.nombre} · {doc.fecha}</span></div>
+      <p className="sub">Elaborado por {doc.autor}. {doc.resumen}</p>
+      <table>
+        <thead><tr><th>#</th><th>Requerimiento</th><th>Áreas involucradas</th></tr></thead>
+        <tbody>{doc.items.map(([t, a], i) => <tr key={i}><td>{i + 1}</td><td>{t}</td><td>{a.split(' · ').map(x => <span key={x} className="tag">{x}</span>)}</td></tr>)}</tbody>
+      </table>
+      <p className="sub">Documento ficticio creado para el prototipo.</p>
+    </div>
+  )
+}
+
+function Visor({ doc, cerrar, verValores }) {
+  const tienePdf = doc.kind === 'op' && doc.version.pdf
+  const [modo, setModo] = useState(tienePdf && verValores ? 'pdf' : 'sistema')
+  const titulo = doc.kind === 'op' ? `${doc.op.numero} · versión ${doc.version.v}` : `${doc.doc.tipo} · ${doc.doc.nombre}`
+  return (
+    <div className="modal-fondo" onClick={cerrar}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-cab">
+          <div><h3><Icono n="doc" />{titulo}</h3>
+            <span className="sub">{doc.kind === 'op' ? doc.op.descripcion : doc.doc.resumen}</span></div>
+          <button className="btn" onClick={cerrar}>Cerrar</button>
+        </div>
+        {doc.kind === 'op' && (
+          <div className="segmento">
+            <button className={modo === 'sistema' ? 'on' : ''} onClick={() => setModo('sistema')}>Datos leídos por el sistema</button>
+            <button className={modo === 'pdf' ? 'on' : ''} onClick={() => setModo('pdf')}>PDF original del CRM</button>
+          </div>)}
+        <div className="modal-cuerpo">
+          {doc.kind === 'doc' && <HojaDoc doc={doc.doc} />}
+          {doc.kind === 'op' && modo === 'sistema' && <HojaOP op={doc.op} version={doc.version} verValores={verValores} />}
+          {doc.kind === 'op' && modo === 'pdf' && (
+            !verValores ? <div className="vacio-doc"><Icono n="candado" s={28} /><b>El PDF original incluye valores en pesos</b><span className="sub">Tu área ve la versión leída por el sistema, sin valores.</span></div>
+              : tienePdf ? <iframe title={titulo} src={`${import.meta.env.BASE_URL}${doc.version.pdf}`} />
+              : <div className="vacio-doc"><Icono n="doc" s={28} /><b>Esta versión no tiene PDF en la demo</b><span className="sub">Solo OP90001 v2 y OP90002 v1 tienen el PDF de ejemplo de la prueba.</span></div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ---------- Detalle ---------- */
 function Lineas({ lineas, verValores }) {
   return (
@@ -163,7 +227,7 @@ function Lineas({ lineas, verValores }) {
   )
 }
 
-function Detalle({ ev, verValores }) {
+function Detalle({ ev, verValores, verDoc }) {
   const [tab, setTab] = useState('resumen')
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
   const activas = estados.filter(x => x.e.estado !== 'na')
@@ -197,6 +261,19 @@ function Detalle({ ev, verValores }) {
       {tab === 'resumen' && (
         <div className="columnas">
           <div>
+            <div className="caja">
+              <h3>Sobre el evento</h3>
+              <p className="descripcion">{ev.descripcion}</p>
+              <span className="meta"><Icono n="reloj" s={13} />{ev.horario}</span>
+              <div className="patrocinios">
+                {ev.ops.map(op => (
+                  <div key={op.numero} className="patrocinio">
+                    <div><b>{op.cliente}</b><span className="sub">{op.numero} · {op.periodo}</span></div>
+                    <p>{op.descripcion}</p>
+                    <button className="btn chico" onClick={() => verDoc({ kind: 'op', op, version: op.versiones.at(-1) })}><Icono n="doc" s={13} />Ver OP</button>
+                  </div>))}
+              </div>
+            </div>
             <div className="seccion-cab"><h2>Preparación por área</h2></div>
             <div className="grid-areas">
               {estados.map(({ a, e }) => (
@@ -215,8 +292,10 @@ function Detalle({ ev, verValores }) {
             <div className="caja">
               <h3><Icono n="doc" /> Documentos</h3>
               <ul className="docs">
-                {ev.ops.map(op => <li key={op.numero}><Icono n="doc" s={14} /><div>{op.numero} · v{op.versiones.at(-1).v}<span className="sub">Orden de pauta</span></div></li>)}
-                {ev.documentos.map(d => <li key={d.nombre}><Icono n="doc" s={14} /><div>{d.nombre}<span className="sub">{d.tipo} · {fecha(d.fecha)}</span></div></li>)}
+                {ev.ops.map(op => <li key={op.numero} className="abrible" onClick={() => verDoc({ kind: 'op', op, version: op.versiones.at(-1) })}>
+                  <Icono n="doc" s={14} /><div>{op.numero} · v{op.versiones.at(-1).v}<span className="sub">Orden de pauta · {op.cliente.split(' ')[0]}</span></div><span className="ver">Ver</span></li>)}
+                {ev.documentos.map(d => <li key={d.nombre} className="abrible" onClick={() => verDoc({ kind: 'doc', doc: d })}>
+                  <Icono n="doc" s={14} /><div>{d.nombre}<span className="sub">{d.tipo} · {fecha(d.fecha)}</span></div><span className="ver">Ver</span></li>)}
                 {!ev.documentos.length && <li className="falta"><Icono n="alerta" s={14} /><div>Falta cotización BTL y orden del cliente</div></li>}
               </ul>
             </div>
@@ -231,7 +310,14 @@ function Detalle({ ev, verValores }) {
           <div key={op.numero} className="caja op">
             <div className="op-cab">
               <div><h3>{op.numero} <span className="tag">v{ult.v}</span></h3><span className="sub">{op.cliente} · {op.agencia} · {op.ejecutivo}</span></div>
-              <span className="sub">Emitida {fecha(ult.fecha)} · {vs.length} {vs.length === 1 ? 'versión' : 'versiones'}</span>
+              <button className="btn chico" onClick={() => verDoc({ kind: 'op', op, version: ult })}><Icono n="doc" s={13} />Ver documento</button>
+            </div>
+            <p className="descripcion">{op.descripcion}</p>
+            <div className="versiones">
+              {vs.map(v => (
+                <button key={v.v} className={v === ult ? 'on' : ''} onClick={() => verDoc({ kind: 'op', op, version: v })}>
+                  <b>v{v.v}</b> · {fecha(v.fecha)}{v === ult ? ' · vigente' : ''}
+                </button>))}
             </div>
             {cambios.length > 0 && (
               <div className="aviso">
@@ -274,7 +360,7 @@ function Detalle({ ev, verValores }) {
 }
 
 /* ---------- Mis tareas ---------- */
-function MisTareas({ area, eventos, acusar }) {
+function MisTareas({ area, eventos, acusar, verDoc }) {
   const visibles = eventos.filter(ev => estadoArea(ev, area).estado !== 'na').sort((a, b) => a.inicio.localeCompare(b.inicio))
   const porConfirmar = visibles.flatMap(ev => ev.ops.filter(op => {
     const toca = area === 'Comercial' || op.versiones.at(-1).lineas.some(l => areasDeLinea(l).includes(area))
@@ -302,12 +388,16 @@ function MisTareas({ area, eventos, acusar }) {
               <div key={op.numero} className={`tarea ${estado}`}>
                 <div className="tarea-info">
                   <b>{op.numero} · {op.cliente}</b>
-                  {mias.length > 0 && <ul className="simple">{mias.map(t => <li key={t.id} className="cap">{t.desc.toLowerCase()}</li>)}</ul>}
+                  <span className="sub">{op.descripcion}</span>
+                  {mias.length > 0 && <><span className="etiqueta">Te toca:</span><ul className="simple puntos-lista">{mias.map(t => <li key={t.id} className="cap">{t.desc.toLowerCase()}</li>)}</ul></>}
                 </div>
+                <div className="tarea-acciones">
+                <button className="btn" onClick={() => verDoc({ kind: 'op', op, version: op.versiones.at(-1) })}><Icono n="doc" s={13} />Ver OP</button>
                 {estado === 'lista'
                   ? <span className="badge lista"><Icono n="check" s={12} />Confirmado v{ult}</span>
                   : <button className={`btn ${estado === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => acusar(ev.id, area, op.numero, ult)}>
                       {estado === 'cambio' ? `Ver cambio y confirmar v${ult}` : 'Confirmar recibido'}</button>}
+                </div>
               </div>
             )
           })}
@@ -319,10 +409,10 @@ function MisTareas({ area, eventos, acusar }) {
 
 /* ---------- Cargar OP ---------- */
 const EXTRAIDO = {
-  numero: 'OP90003', fecha: '2027-03-11', cliente: 'BEBIDAS FICTICIAS DEL VALLE SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS',
+  numero: 'OP90002', fecha: '2027-03-11', cliente: 'ELECTRODOMÉSTICOS IMAGINARIOS SAS', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA',
   evento_sugerido: { id: 1, confianza: 0.93, motivo: 'Producto y observaciones coinciden en nombre, fechas y lugar' },
-  lineas: [{ medio: 'MARCA DIGITAL', programa: 'REDES SOCIALES', formato: 'REEL', dur: null, cant: 1, tarifa: 3000000, neto: 1530000 }],
-  validaciones: [['ok', 'La suma de las líneas coincide con el subtotal'], ['ok', 'Número de OP nuevo en el sistema'], ['warn', 'Emitida 1 día antes del evento']],
+  lineas: EVENTOS[0].ops[1].versiones[0].lineas,
+  validaciones: [['ok', 'La suma de las líneas coincide con el subtotal'], ['ok', 'Número de OP nuevo: se crea la versión 1'], ['warn', 'Emitida 1 día antes del evento']],
 }
 
 function CargarOP() {
@@ -341,7 +431,14 @@ function CargarOP() {
           <span className="sub">En el prototipo, el clic simula la carga de una OP de ejemplo</span>
         </button>)}
       {paso === 2 && <>
-        <div className="aviso info"><Icono n="rayo" /><div><b>Borrador generado por IA.</b> Nada se publica hasta que lo confirmes. Revisa sobre todo el evento asignado.</div></div>
+        <div className="aviso info"><Icono n="rayo" /><div><b>Borrador generado por IA.</b> A la izquierda está el PDF que subiste; a la derecha, lo que la IA leyó de él. Compáralos y confirma. Nada se publica sin tu confirmación.</div></div>
+        <div className="comparar">
+          <div className="caja"><h3><Icono n="doc" />PDF subido · OP de ejemplo 2</h3>
+            <iframe title="PDF subido" src={`${import.meta.env.BASE_URL}docs/OP90002-v1.pdf`} /></div>
+          <div className="caja"><h3><Icono n="rayo" />Lo que leyó la IA</h3>
+            <HojaOP op={{ numero: 'OP90002', cliente: 'ELECTRODOMÉSTICOS IMAGINARIOS SAS', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA', ordenCliente: '7720-3', ejecutivo: 'Ejecutivo Comercial 2', periodo: '8 al 14 de marzo' }}
+              version={EVENTOS[0].ops[1].versiones[0]} verValores /></div>
+        </div>
         <div className="columnas">
           <div className="caja">
             <div className="op-cab"><div><h3>{EXTRAIDO.numero}</h3><span className="sub">{EXTRAIDO.cliente} · {EXTRAIDO.agencia}</span></div><span className="sub">Emitida {fecha(EXTRAIDO.fecha)}</span></div>
@@ -349,7 +446,6 @@ function CargarOP() {
               <select defaultValue="1">{EVENTOS.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}<option>+ Crear evento nuevo</option></select>
               <span className="sub"><Icono n="rayo" s={12} /> Sugerido con {Math.round(EXTRAIDO.evento_sugerido.confianza * 100)} % de confianza: {EXTRAIDO.evento_sugerido.motivo.toLowerCase()}.</span>
             </label>
-            <Lineas lineas={EXTRAIDO.lineas} verValores />
             <details><summary>Ver JSON extraído</summary><pre>{JSON.stringify(EXTRAIDO, null, 2)}</pre></details>
           </div>
           <aside>
@@ -372,8 +468,8 @@ function CargarOP() {
       {paso === 3 && (
         <div className="exito">
           <span className="exito-icono"><Icono n="check" s={28} /></span>
-          <h2>OP90003 publicada</h2>
-          <p className="sub">Se agregó al Festival Gastronómico de Ejemplo y se notificó a Digital por Google Chat.<br />Su estado será “Falta confirmar” hasta que confirme el recibido.</p>
+          <h2>OP90002 publicada</h2>
+          <p className="sub">Se agregó al Festival Gastronómico de Ejemplo y se notificó a Pauta, Radio, Digital, BTL y Técnica por Google Chat (sin valores en pesos para las áreas operativas).<br />Cada área quedará en “Falta confirmar” hasta que confirme el recibido.</p>
           <button className="btn" onClick={() => setPaso(1)}>Cargar otra OP</button>
         </div>)}
     </>
@@ -392,6 +488,7 @@ export default function App() {
   const [vista, setVista] = useState('panel')
   const [eventoId, setEventoId] = useState(null)
   const [area, setArea] = useState('Pauta')
+  const [doc, setDoc] = useState(null)
   const verValores = AREAS_CON_VALORES.includes(area)
 
   const acusar = (evId, a, op, v) => setEventos(es => es.map(ev => ev.id !== evId ? ev
@@ -435,10 +532,11 @@ export default function App() {
         </header>
         <main>
           {vista === 'panel' && !ev && <Panel eventos={eventos} abrir={setEventoId} />}
-          {vista === 'panel' && ev && <Detalle key={ev.id} ev={ev} verValores={verValores} />}
-          {vista === 'tareas' && <MisTareas area={area} eventos={eventos} acusar={acusar} />}
+          {vista === 'panel' && ev && <Detalle key={ev.id} ev={ev} verValores={verValores} verDoc={setDoc} />}
+          {vista === 'tareas' && <MisTareas area={area} eventos={eventos} acusar={acusar} verDoc={setDoc} />}
           {vista === 'cargar' && <CargarOP />}
         </main>
+        {doc && <Visor key={doc.kind + (doc.op?.numero || doc.doc?.nombre) + (doc.version?.v || '')} doc={doc} cerrar={() => setDoc(null)} verValores={verValores} />}
       </div>
     </div>
   )
