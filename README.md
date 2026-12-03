@@ -24,9 +24,9 @@ Abrir http://localhost:5173.
 
 ## Qué probar
 
-1. **Eventos:** cómo funciona en 3 pasos, qué requiere atención y cada evento con su avance por área.
+1. **Panel de eventos:** indicadores (eventos en riesgo, confirmaciones pendientes, cambios sin ver), lista de eventos con avance por área, qué requiere atención y actividad reciente.
 2. **Clic en "Festival Gastronómico de Ejemplo":** OP del evento, cambios entre la v1 y la v2 de OP90001, documentos adjuntos y registro de acuses.
-3. **"Soy del área" → Técnica, Radio o Digital:** los valores en pesos desaparecen (solo Comercial, Pauta y BTL los ven).
+3. **"Viendo como" (abajo en la barra lateral) → Técnica, Radio o Digital:** los valores en pesos desaparecen (solo Comercial, Pauta y BTL los ven).
 4. **"Mis tareas":** tareas del área por OP; el botón "Confirmar que lo recibí" registra el acuse de la última versión.
 5. **"Cargar OP"** (como Pauta o Comercial): simula la extracción con IA → borrador con evento sugerido y validaciones → confirmación humana.
 
