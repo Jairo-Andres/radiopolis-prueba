@@ -1,0 +1,94 @@
+// Estado de la demo en memoria. Cada acción deja registro en la auditoría,
+// como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
+import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, REGLAS_INICIALES, USUARIOS_INICIALES } from './data.js'
+
+export const estadoInicial = {
+  eventos: EVENTOS_INICIALES,
+  usuarios: USUARIOS_INICIALES,
+  reglas: REGLAS_INICIALES,
+  auditoria: AUDITORIA_INICIAL,
+  usuarioId: 3, // empieza como Analista de Pauta
+}
+
+const ahora = () => `${HOY} ${new Date().toTimeString().slice(0, 5)}`
+const conAuditoria = (s, usuario, accion, detalle) => ({ ...s, auditoria: [{ fecha: ahora(), usuario, accion, detalle }, ...s.auditoria] })
+const editarEvento = (s, id, fn) => ({ ...s, eventos: s.eventos.map(e => e.id === id ? fn(e) : e) })
+
+export function reducer(s, a) {
+  const yo = s.usuarios.find(u => u.id === s.usuarioId)
+  const ev = a.eventoId && s.eventos.find(e => e.id === a.eventoId)
+  switch (a.type) {
+    case 'cambiarUsuario':
+      return { ...s, usuarioId: a.id }
+
+    case 'acusar': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, acuses: { ...e.acuses, [yo.area]: { ...e.acuses[yo.area], [a.op]: a.v } } }))
+      return conAuditoria(n, yo.nombre, 'Confirmó recibido', `${a.op} v${a.v} · ${ev.nombre}`)
+    }
+
+    case 'tarea': {
+      const n = editarEvento(s, a.eventoId, e => {
+        const hechas = { ...e.hechas }
+        if (hechas[a.tarea.id]) delete hechas[a.tarea.id]; else hechas[a.tarea.id] = 1
+        return { ...e, hechas }
+      })
+      return conAuditoria(n, yo.nombre, ev.hechas[a.tarea.id] ? 'Reabrió tarea' : 'Completó tarea', `${a.tarea.desc.toLowerCase()} · ${ev.nombre}`)
+    }
+
+    case 'crearEvento': {
+      const id = Math.max(...s.eventos.map(e => e.id)) + 1
+      const nuevo = { id, ...a.datos, responsable: yo.nombre, ops: [], documentos: [], hechas: {}, comentarios: [],
+        acuses: Object.fromEntries(['Comercial', 'Pauta', 'BTL', 'Técnica', 'Radio', 'Digital'].map(x => [x, {}])) }
+      return { ...conAuditoria({ ...s, eventos: [...s.eventos, nuevo] }, yo.nombre, 'Creó evento', a.datos.nombre), ultimoEvento: id }
+    }
+
+    case 'adjuntar': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, documentos: [...e.documentos, a.doc] }))
+      return conAuditoria(n, yo.nombre, 'Adjuntó documento', `${a.doc.nombre} · ${ev.nombre}`)
+    }
+
+    case 'publicarOP': {
+      const existente = ev.ops.find(o => o.numero === a.op.numero)
+      const n = editarEvento(s, a.eventoId, e => existente
+        ? { ...e, ops: e.ops.map(o => o === existente ? { ...o, versiones: [...o.versiones, { ...a.op.version, v: o.versiones.length + 1 }] } : o) }
+        : { ...e, ops: [...e.ops, { ...a.op, versiones: [a.op.version] }], acuses: { ...e.acuses, Pauta: { ...e.acuses.Pauta, [a.op.numero]: 1 } } })
+      return conAuditoria(n, yo.nombre, existente ? 'Publicó versión' : 'Publicó OP', `${a.op.numero} → ${ev.nombre}`)
+    }
+
+    case 'comentar': {
+      const c = { autor: yo.nombre, area: yo.area || 'Administración', fecha: ahora(), texto: a.texto }
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, comentarios: [...e.comentarios, c] }))
+      return conAuditoria(n, yo.nombre, 'Comentó', `${ev.nombre}: “${a.texto.slice(0, 50)}”`)
+    }
+
+    case 'guardarUsuario': {
+      const existe = s.usuarios.some(u => u.id === a.usuario.id)
+      const usuarios = existe ? s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u)
+        : [...s.usuarios, { ...a.usuario, id: Math.max(...s.usuarios.map(u => u.id)) + 1 }]
+      return conAuditoria({ ...s, usuarios }, yo.nombre, existe ? 'Editó usuario' : 'Creó usuario',
+        `${a.usuario.nombre} · ${a.usuario.area || 'sin área'} · ${a.usuario.rol}${a.usuario.activo ? '' : ' · inactivo'}`)
+    }
+
+    case 'guardarRegla': {
+      const existe = s.reglas.some(r => r.id === a.regla.id)
+      const reglas = existe ? s.reglas.map(r => r.id === a.regla.id ? a.regla : r)
+        : [...s.reglas, { ...a.regla, id: Math.max(0, ...s.reglas.map(r => r.id)) + 1 }]
+      return conAuditoria({ ...s, reglas }, yo.nombre, existe ? 'Editó regla' : 'Creó regla', `${a.regla.campo} contiene “${a.regla.contiene}” → ${a.regla.areas.join(', ')}`)
+    }
+
+    case 'moverRegla': {
+      const r = [...s.reglas], i = r.findIndex(x => x.id === a.id), j = i + a.dir
+      if (j < 0 || j >= r.length) return s;
+      [r[i], r[j]] = [r[j], r[i]]
+      return conAuditoria({ ...s, reglas: r }, yo.nombre, 'Cambió prioridad de regla', `“${r[j].contiene}” a la posición ${j + 1}`)
+    }
+
+    case 'borrarRegla': {
+      const r = s.reglas.find(x => x.id === a.id)
+      return conAuditoria({ ...s, reglas: s.reglas.filter(x => x.id !== a.id) }, yo.nombre, 'Eliminó regla', `${r.campo} contiene “${r.contiene}”`)
+    }
+
+    default:
+      return s
+  }
+}

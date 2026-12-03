@@ -199,6 +199,9 @@ erDiagram
   OP_VERSIONES ||--o{ ACUSES : recibe
   USUARIOS ||--o{ ACUSES : firma
   USUARIOS ||--o{ AUDITORIA : realiza
+  EVENTOS ||--o{ COMENTARIOS : conversa
+  USUARIOS ||--o{ COMENTARIOS : escribe
+  USUARIOS ||--o{ TAREAS : completa
   REGLAS_AREA }o--|| AREAS : asigna
 
   AREAS {
@@ -275,6 +278,8 @@ erDiagram
     text descripcion
     text estado
     timestamptz vence
+    uuid completada_por FK
+    timestamptz completada_en
   }
   ACUSES {
     int id PK
@@ -297,6 +302,13 @@ erDiagram
     int area_id FK
     text plantilla_tarea
   }
+  COMENTARIOS {
+    bigint id PK
+    int evento_id FK
+    uuid usuario_id FK
+    text texto
+    timestamptz fecha
+  }
   AUDITORIA {
     bigint id PK
     uuid usuario_id FK
@@ -314,6 +326,19 @@ Notas clave:
 - **Valores en pesos:** `tarifa` y `valor_neto` se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
 - **`reglas_area`** hace configurable el mapeo línea → área (hoy en código o en n8n), editable por un administrador sin desplegar.
 - **`auditoria`** se llena con triggers de PostgreSQL.
+- **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos por un hilo por evento.
+
+### 3.2.1 Roles y permisos
+
+| Rol / área | Ve valores $ | Carga OP | Crea eventos | Adjunta documentos | Administra |
+|---|---|---|---|---|---|
+| Administrador | No | No | Sí | No | Usuarios, reglas de asignación, auditoría |
+| Pauta | Sí | Sí | Sí | Sí | — |
+| Comercial | Sí | No | Sí | Sí | — |
+| BTL | Sí | No | No | Sí (cotización) | — |
+| Técnica, Radio, Digital | No | No | No | No | — |
+
+El administrador no ve valores (mínimo privilegio): gestiona la plataforma, no el negocio. Los permisos se aplican con RLS en PostgreSQL; la interfaz solo los refleja. Un PDF que contiene valores (OP, cotización BTL) solo lo abren Comercial, Pauta y BTL; las demás áreas ven la versión estructurada sin valores.
 
 ### 3.3 Escalado
 

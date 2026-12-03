@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { AREAS, PERMISOS, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pesos, tareasDeEvento } from './data.js'
+import { Anillo, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
+
+function Adjuntar({ ev, cerrar, dispatch }) {
+  const [tipo, setTipo] = useState('Cotización BTL')
+  const [archivo, setArchivo] = useState(null)
+  const [resumen, setResumen] = useState('')
+  const guardar = () => {
+    const nombre = archivo.name.replace(/\.pdf$/i, '')
+    dispatch({ type: 'adjuntar', eventoId: ev.id, doc: {
+      id: `u${Date.now()}`, tipo, nombre, fecha: new Date().toISOString().slice(0, 10), autor: 'Cargado en la demo',
+      pdf: URL.createObjectURL(archivo), conValores: tipo === 'Cotización BTL', resumen: resumen || 'Documento adjuntado manualmente.', items: [] } })
+    cerrar()
+  }
+  return (
+    <Modal titulo={<><Icono n="subir" />Adjuntar documento a {ev.nombre}</>} sub="Junta en el evento lo que antes llegaba por correo." cerrar={cerrar} ancho={560}>
+      <div className="form">
+        <label>Tipo de documento
+          <select value={tipo} onChange={e => setTipo(e.target.value)}>
+            <option>Cotización BTL</option><option>Orden del cliente</option><option>Rider técnico</option><option>Otro</option>
+          </select></label>
+        <label>Archivo PDF
+          <input type="file" accept="application/pdf" onChange={e => setArchivo(e.target.files[0] || null)} />
+          <span className="sub">Prueba con cualquier PDF: se podrá abrir en el visor. En la demo no se guarda en ningún servidor.</span></label>
+        <label>¿Qué contiene? (opcional)
+          <input value={resumen} onChange={e => setResumen(e.target.value)} placeholder="Ej.: rider de sonido de la tarima" /></label>
+        {tipo === 'Cotización BTL' && <p className="aviso-mini"><Icono n="candado" s={12} /> Las cotizaciones tienen valores: solo Comercial, Pauta y BTL podrán abrir el PDF.</p>}
+        <div className="acciones"><button className="btn primario" disabled={!archivo} onClick={guardar}>Adjuntar</button><button className="btn" onClick={cerrar}>Cancelar</button></div>
+      </div>
+    </Modal>
+  )
+}
+
+export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
+  const [tab, setTab] = useState('resumen')
+  const [adjuntar, setAdjuntar] = useState(false)
+  const [texto, setTexto] = useState('')
+  const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
+  const activas = estados.filter(x => x.e.estado !== 'na')
+  const listas = activas.filter(x => x.e.estado === 'lista').length
+  const faltan = activas.filter(x => x.e.estado !== 'lista')
+  const total = ev.ops.reduce((s, op) => s + op.versiones.at(-1).lineas.reduce((t, l) => t + l.neto, 0), 0)
+  const tareas = tareasDeEvento(ev)
+  const puedeAdjuntar = PERMISOS.adjuntar.includes(yo.area)
+
+  const TABS = [['resumen', 'Resumen'], ['ops', `Órdenes de pauta · ${ev.ops.length}`], ['tareas', `Tareas · ${tareas.filter(t => ev.hechas[t.id]).length}/${tareas.length}`],
+    ['chat', `Conversación · ${ev.comentarios.length}`], ['acuses', 'Confirmaciones']]
+
+  return (
+    <>
+      <div className="hero">
+        <Cuenta d={diasHasta(ev.inicio)} />
+        <div className="hero-info">
+          <h1>{ev.nombre}</h1>
+          <span className="meta"><Icono n="calendario" s={14} />{fecha(ev.inicio)} – {fecha(ev.fin)}<Icono n="lugar" s={14} />{ev.lugar}<Icono n="usuario" s={14} />Responsable: {ev.responsable}</span>
+          <div className="chips">{ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
+            {!ev.ops.length && <span className="chip gris">Sin patrocinadores todavía</span>}</div>
+        </div>
+        <div className="hero-dato"><Anillo valor={listas} total={activas.length} /><span className="sub">áreas listas</span></div>
+        <div className="hero-dato">
+          {verValores ? <><b>{pesos(total)}</b><span className="sub">valor neto vendido</span></>
+            : <><Icono n="candado" s={20} /><span className="sub">Valores ocultos<br />para tu área</span></>}
+        </div>
+      </div>
+
+      <div className="tabs">{TABS.map(([k, t]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}</div>
+
+      {tab === 'resumen' && (
+        <div className="columnas">
+          <div>
+            <div className="caja">
+              <h3>Sobre el evento</h3>
+              <p className="descripcion">{ev.descripcion}</p>
+              <span className="meta"><Icono n="reloj" s={13} />{ev.horario}</span>
+              <div className="patrocinios">
+                {ev.ops.map(op => (
+                  <div key={op.numero} className="patrocinio">
+                    <div><b>{op.cliente}</b><span className="sub">{op.numero} · v{op.versiones.at(-1).v} · {op.periodo}</span></div>
+                    <p>{op.descripcion}</p>
+                    <button className="btn chico" onClick={() => verDoc({ kind: 'op', op, version: op.versiones.at(-1) })}><Icono n="doc" s={13} />Ver OP</button>
+                  </div>))}
+                {!ev.ops.length && <p className="sub">Aún no hay OP. Pauta las carga desde “Cargar OP” y la IA sugiere este evento.</p>}
+              </div>
+            </div>
+            <div className="seccion-cab"><h2>Preparación por área</h2><a onClick={() => setTab('tareas')}>Ver tareas →</a></div>
+            <div className="grid-areas">
+              {estados.map(({ a, e }) => (
+                <div key={a} className={`area-card ${e.estado}`}>
+                  <div className="area-cab"><span className={`avatar ${e.estado}`}>{iniciales(a)}</span><div><b>{a}</b><span className="sub">{QUE_HACE[a]}</span></div></div>
+                  <Estado e={e} />
+                  {!['lista', 'na'].includes(e.estado) && <p className="sub">{e.texto}</p>}
+                </div>))}
+            </div>
+          </div>
+          <aside>
+            {activas.length > 0 && <div className={`caja ${faltan.length ? 'caja-alerta' : 'caja-ok'}`}>
+              <h3><Icono n={faltan.length ? 'alerta' : 'check'} /> {faltan.length ? `Faltan ${faltan.length} ${faltan.length === 1 ? 'área' : 'áreas'}` : 'Evento listo'}</h3>
+              <ul className="simple">{faltan.map(x => <li key={x.a}><b>{x.a}</b>: {x.e.texto.charAt(0).toLowerCase() + x.e.texto.slice(1)}</li>)}</ul>
+            </div>}
+            <div className="caja">
+              <div className="caja-cab"><h3><Icono n="doc" /> Documentos</h3>
+                {puedeAdjuntar && <button className="btn chico" onClick={() => setAdjuntar(true)}><Icono n="mas" s={12} />Adjuntar</button>}</div>
+              <ul className="docs">
+                {ev.ops.map(op => <li key={op.numero} className="abrible" onClick={() => verDoc({ kind: 'op', op, version: op.versiones.at(-1) })}>
+                  <Icono n="doc" s={14} /><div>{op.numero} · v{op.versiones.at(-1).v}<span className="sub">Orden de pauta · {op.cliente.split(' ')[0]}</span></div><span className="ver">Ver</span></li>)}
+                {ev.documentos.map(d => <li key={d.id} className="abrible" onClick={() => verDoc({ kind: 'doc', doc: d })}>
+                  <Icono n="doc" s={14} /><div>{d.nombre}<span className="sub">{d.tipo} · {fecha(d.fecha)}</span></div><span className="ver">Ver</span></li>)}
+                {!ev.documentos.some(d => d.tipo === 'Cotización BTL') && <li className="falta"><Icono n="alerta" s={14} /><div>Falta la cotización de BTL</div></li>}
+                {!ev.documentos.some(d => d.tipo === 'Orden del cliente') && <li className="falta"><Icono n="alerta" s={14} /><div>Falta la orden del cliente</div></li>}
+              </ul>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {tab === 'ops' && (ev.ops.length ? ev.ops.map(op => {
+        const vs = op.versiones, ult = vs.at(-1)
+        const cambios = vs.length > 1 ? diffLineas(vs.at(-2).lineas, ult.lineas) : []
+        return (
+          <div key={op.numero} className="caja op">
+            <div className="op-cab">
+              <div><h3>{op.numero} <span className="tag">v{ult.v}</span></h3><span className="sub">{op.cliente} · {op.agencia} · {op.ejecutivo}</span></div>
+              <button className="btn chico" onClick={() => verDoc({ kind: 'op', op, version: ult })}><Icono n="doc" s={13} />Ver documento</button>
+            </div>
+            <p className="descripcion">{op.descripcion}</p>
+            <div className="versiones"><span className="sub">Versiones:</span>
+              {vs.map(v => <button key={v.v} className={v === ult ? 'on' : ''} onClick={() => verDoc({ kind: 'op', op, version: v })}><b>v{v.v}</b> · {fecha(v.fecha)}{v === ult ? ' · vigente' : ''}</button>)}
+            </div>
+            {cambios.length > 0 && (
+              <div className="aviso"><Icono n="cambio" />
+                <div><b>Cambios frente a la versión {vs.at(-2).v}</b>
+                  <ul className="simple">{cambios.map((c, i) => <li key={i}>
+                    {c.tipo === 'nueva' && <>Se agregó <b>{c.l.formato.toLowerCase()}</b> → notificar a {areasDeLinea(c.l).join(' y ')}</>}
+                    {c.tipo === 'cambio' && <><b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()}): de {c.antes} a {c.l.cant}</>}
+                    {c.tipo === 'eliminada' && <>Se quitó <b>{c.l.formato.toLowerCase()}</b></>}
+                  </li>)}</ul></div>
+              </div>)}
+            <Lineas lineas={ult.lineas} verValores={verValores} />
+            <div className="op-pie">
+              <span className="sub">Observaciones: {ult.nota}</span>
+              {verValores ? <b>Total neto {pesos(ult.lineas.reduce((s, l) => s + l.neto, 0))}</b>
+                : <span className="sub"><Icono n="candado" s={12} /> Valores visibles solo para Comercial, Pauta y BTL</span>}
+            </div>
+          </div>)
+      }) : <div className="caja vacio-doc"><Icono n="doc" s={24} /><b>Este evento aún no tiene órdenes de pauta</b></div>)}
+
+      {tab === 'tareas' && (
+        <div className="caja">
+          <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. Cada área marca las suyas; las demás solo se ven.</p>
+          {AREAS.map(a => {
+            const ts = tareas.filter(t => t.area === a)
+            if (!ts.length) return null
+            const mia = yo.area === a
+            return (
+              <div key={a} className="grupo-tareas">
+                <div className="grupo-cab"><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span>
+                  <span className="sub">{ts.filter(t => ev.hechas[t.id]).length} de {ts.length} hechas{mia ? ' · tu área' : ''}</span></div>
+                {ts.map(t => (
+                  <label key={t.id} className={`check ${ev.hechas[t.id] ? 'hecha' : ''} ${mia ? '' : 'solo-lectura'}`}>
+                    <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!mia} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                    <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                  </label>))}
+              </div>)
+          })}
+          {!tareas.length && <p className="sub">Sin tareas: el evento no tiene OP.</p>}
+        </div>
+      )}
+
+      {tab === 'chat' && (
+        <div className="caja chat">
+          <p className="sub">Dudas y acuerdos del evento en un solo hilo, en lugar de correos sueltos. Todo queda en el registro.</p>
+          <ul className="mensajes">
+            {ev.comentarios.map((c, i) => (
+              <li key={i} className={c.autor === yo.nombre ? 'mio' : ''}>
+                <span className="avatar">{iniciales(c.area)}</span>
+                <div><div className="msg-cab"><b>{c.autor}</b><span className="sub">{c.area} · {c.fecha.slice(5).replace('-', '/')}</span></div><p>{c.texto}</p></div>
+              </li>))}
+            {!ev.comentarios.length && <li className="sub">Aún no hay mensajes.</li>}
+          </ul>
+          <form className="nuevo-msg" onSubmit={e => { e.preventDefault(); if (texto.trim()) { dispatch({ type: 'comentar', eventoId: ev.id, texto: texto.trim() }); setTexto('') } }}>
+            <input value={texto} onChange={e => setTexto(e.target.value)} placeholder={`Escribe como ${yo.nombre}…`} />
+            <button className="btn primario" disabled={!texto.trim()}><Icono n="enviar" s={14} />Enviar</button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'acuses' && (
+        <div className="caja">
+          <p className="sub">Cada área confirma la versión que recibió. Una versión vieja significa que todavía no conoce el último cambio.</p>
+          {ev.ops.length ? <table>
+            <thead><tr><th>Área</th>{ev.ops.map(o => <th key={o.numero}>{o.numero} <span className="sub">vigente v{o.versiones.at(-1).v}</span></th>)}</tr></thead>
+            <tbody>{AREAS.map(a => <tr key={a}><td><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span></td>{ev.ops.map(o => {
+              const v = ev.acuses[a]?.[o.numero], ult = o.versiones.at(-1)
+              if (!opsDeArea(ev, a).includes(o)) return <td key={o.numero} className="sub">No le aplica</td>
+              return <td key={o.numero}>{!v ? <Estado e={{ estado: 'pendiente' }} />
+                : v < ult.v ? <span className="badge cambio"><Icono n="cambio" s={12} />Vio v{v}</span>
+                : <span className="badge lista"><Icono n="check" s={12} />Confirmó v{v}</span>}</td>
+            })}</tr>)}</tbody>
+          </table> : <p className="sub">Sin OP todavía.</p>}
+        </div>
+      )}
+
+      {adjuntar && <Adjuntar ev={ev} cerrar={() => setAdjuntar(false)} dispatch={dispatch} />}
+    </>
+  )
+}

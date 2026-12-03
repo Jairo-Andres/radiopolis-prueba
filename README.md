@@ -8,7 +8,7 @@ Del OP (orden de pauta en PDF) al evento listo: un lugar único por evento, tare
 | Prototipo de frontend | [prototipo/](prototipo/) |
 | Bitácora de uso de IA | [BITACORA-IA.md](BITACORA-IA.md) |
 
-Todos los datos son ficticios: OP90001 y OP90002 de los ejemplos de la prueba, más eventos inventados.
+Todos los datos son ficticios. OP90001 v2 y OP90002 son las OP de ejemplo de la prueba; los demás PDF (OP90001 v1, OP90003, OP90010, OP90020, cotizaciones BTL y órdenes del cliente) se generaron con el mismo formato usando [scripts/generar_pdfs.py](scripts/generar_pdfs.py).
 
 ## Ejecutar el prototipo
 
@@ -20,15 +20,34 @@ npm install
 npm run dev
 ```
 
-Abrir http://localhost:5173.
+Abrir http://localhost:5173. El estado vive en memoria: al recargar la página se reinicia. La fecha está simulada (11 de marzo de 2027).
 
-## Qué probar
+## Usuarios de la demo
 
-1. **Panel de eventos:** indicadores (eventos en riesgo, confirmaciones pendientes, cambios sin ver), lista de eventos con avance por área, qué requiere atención y actividad reciente.
-2. **Clic en "Festival Gastronómico de Ejemplo":** OP del evento, cambios entre la v1 y la v2 de OP90001, documentos adjuntos y registro de acuses.
-3. **"Viendo como" (abajo en la barra lateral) → Técnica, Radio o Digital:** los valores en pesos desaparecen (solo Comercial, Pauta y BTL los ven).
-4. **"Mis tareas":** tareas del área por OP; el botón "Confirmar que lo recibí" registra el acuse de la última versión.
-5. **Botones "Ver OP" y la lista de Documentos:** abren el visor con los datos leídos por el sistema o el PDF original del CRM (bloqueado para áreas que no ven pesos), y la cotización BTL u orden del cliente.
-6. **"Cargar OP"** (como Pauta o Comercial): simula la extracción con IA → borrador con evento sugerido y validaciones → confirmación humana.
+Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en producción sería el login con Google).
 
-La fecha actual está simulada (11 de marzo de 2027) para que el festival quede a un día. El estado vive en memoria: al recargar se reinicia.
+| Usuario | Área | Qué puede hacer |
+|---|---|---|
+| Administrador de la plataforma | — | Administración: usuarios, permisos, reglas de asignación y auditoría. No ve valores. |
+| Analista de Pauta | Pauta | Cargar OP, crear eventos, adjuntar documentos, ver valores |
+| Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, ver valores |
+| Productor BTL | BTL | Adjuntar cotizaciones, ver valores |
+| Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital | Confirmar recibido y marcar tareas. No ven valores ni abren PDF con valores |
+
+## Recorrido sugerido (5 minutos)
+
+1. **Como Analista de Pauta:** en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
+2. **Cargar OP → "Usar la OP de ejemplo OP90003":** compara el PDF con lo que leyó la IA, revisa el evento sugerido y las validaciones, y publica. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
+3. **Como Coordinador Digital → Mis tareas:** confirma el recibido de OP90003 y marca tareas. Abre la OP: el PDF original está bloqueado porque trae valores.
+4. **En el evento → Conversación:** escribe un mensaje; **→ Tareas:** solo puedes marcar las de tu área.
+5. **Como Jefe de Técnica:** OP90001 aparece con "Cambios sin ver" y la lista de lo que cambió desde la v1.
+6. **Como Administrador → Administración:** crea un usuario, crea una regla (por ejemplo, formato contiene "VIDEO" → Digital y Radio) y mira la vista previa; en **Auditoría** aparece todo lo que hiciste.
+7. **Nuevo evento** (Pauta, Comercial o Administrador) y **Adjuntar** un PDF propio: se abre en el visor.
+
+## Regenerar los PDF ficticios
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install reportlab
+.venv/Scripts/python scripts/generar_pdfs.py
+```

@@ -13,7 +13,9 @@ Las decisiones de alcance las tomé yo: prototipo en React + Vite y el flujo n8n
 
 1. **Diagrama ER inválido.** La IA escribió los atributos del `erDiagram` de Mermaid separados por `;` en una sola línea, una sintaxis que Mermaid no acepta. Se corrigió a un atributo por línea.
 2. **Fecha simulada incoherente.** El prototipo usaba como "hoy" el 10 de marzo de 2027, pero OP90002 se emite el 11: la app mostraba una OP que aún no existía. Se cambió la fecha simulada al 11 de marzo, lo que además muestra el caso "llega un día antes del evento".
-3. _[completar: un caso propio en que rechazaste o cambiaste algo de lo que propuso la IA]_
+3. **Lectura de la carga de OP incoherente.** La pantalla "Cargar OP" mostraba el PDF de OP90002 al lado de una lectura de una OP distinta (OP90003). Se generó un PDF propio para OP90003 y la lectura, el PDF y el evento sugerido ahora coinciden.
+4. **PDF tratados como texto en git.** Al hacer commit, git avisó que convertiría finales de línea en los PDF, lo que puede dañarlos. Se añadió `.gitattributes` con `*.pdf binary`.
+5. _[completar: un caso propio en que rechazaste o cambiaste algo de lo que propuso la IA]_
 
 ## Qué verifiqué a mano
 
