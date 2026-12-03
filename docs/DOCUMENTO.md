@@ -199,8 +199,9 @@ erDiagram
   OP_VERSIONES ||--o{ ACUSES : recibe
   USUARIOS ||--o{ ACUSES : firma
   USUARIOS ||--o{ AUDITORIA : realiza
-  EVENTOS ||--o{ COMENTARIOS : conversa
+  EVENTOS |o--o{ COMENTARIOS : conversa
   USUARIOS ||--o{ COMENTARIOS : escribe
+  USUARIOS ||--o{ LECTURAS : lee
   USUARIOS ||--o{ TAREAS : completa
   REGLAS_AREA }o--|| AREAS : asigna
 
@@ -304,10 +305,19 @@ erDiagram
   }
   COMENTARIOS {
     bigint id PK
-    int evento_id FK
+    int evento_id FK "NULL = canal General"
     uuid usuario_id FK
     text texto
+    text_arr menciones "áreas con @"
+    boolean acuerdo
+    text ref_tipo "op o documento"
+    int ref_id
     timestamptz fecha
+  }
+  LECTURAS {
+    uuid usuario_id PK
+    text hilo PK "evento_id o general"
+    bigint ultimo_leido
   }
   AUDITORIA {
     bigint id PK
@@ -326,7 +336,7 @@ Notas clave:
 - **Valores en pesos:** `tarifa` y `valor_neto` se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
 - **`reglas_area`** hace configurable el mapeo línea → área (hoy en código o en n8n), editable por un administrador sin desplegar.
 - **`auditoria`** se llena con triggers de PostgreSQL.
-- **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos por un hilo por evento.
+- **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos: un hilo por evento y un canal **General** (`evento_id` nulo, donde publican Pauta y el administrador). Las `menciones` (@Área) notifican solo a esas áreas, `acuerdo` marca las decisiones que se muestran en el resumen del evento y `ref_tipo`/`ref_id` enlazan el mensaje a una OP o documento. `lecturas` guarda el último mensaje leído por usuario y hilo para calcular los no leídos.
 
 ### 3.2.1 Roles y permisos
 

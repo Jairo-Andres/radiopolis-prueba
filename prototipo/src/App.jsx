@@ -7,6 +7,7 @@ import Detalle from './Detalle.jsx'
 import MisTareas from './MisTareas.jsx'
 import CargarOP from './CargarOP.jsx'
 import Admin from './Admin.jsx'
+import Conversaciones, { totalNoLeidos } from './Conversaciones.jsx'
 
 function NuevoEvento({ cerrar, crear }) {
   const [d, setD] = useState({ nombre: '', inicio: '2027-04-10', fin: '2027-04-10', lugar: '', horario: '', descripcion: '' })
@@ -38,11 +39,13 @@ export default function App() {
   const [vista, setVista] = useState('panel')
   const [eventoId, setEventoId] = useState(null)
   const [doc, setDoc] = useState(null)
+  const [hiloInicial, setHiloInicial] = useState(null)
   const [nuevo, setNuevo] = useState(false)
 
   const NAV = [
     { k: 'panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista', ver: true },
     { k: 'tareas', label: 'Mis tareas', icono: 'tareas', titulo: `Mis tareas · ${yo.area}`, sub: 'Lo que le toca a tu área en cada evento', ver: !!yo.area },
+    { k: 'conversaciones', label: 'Conversaciones', icono: 'chat', titulo: 'Conversaciones', sub: 'Canal general y un hilo por evento. Usa @Área para avisar a un área.', ver: true },
     { k: 'cargar', label: 'Cargar OP', icono: 'subir', titulo: 'Cargar orden de pauta', sub: 'La IA lee el PDF; tú confirmas', ver: PERMISOS.cargarOP.includes(yo.area) },
     { k: 'admin', label: 'Administración', icono: 'engranaje', titulo: 'Administración', sub: 'Usuarios, permisos, reglas de asignación y auditoría', ver: esAdmin },
   ].filter(n => n.ver)
@@ -53,6 +56,8 @@ export default function App() {
 
   const ir = v => { setVista(v); setEventoId(null) }
   const abrirEvento = id => { setVista('panel'); setEventoId(id) }
+  const abrirHilo = h => { setVista('conversaciones'); setEventoId(null); setHiloInicial({ h, t: Date.now() }) }
+  const sinLeer = totalNoLeidos(s, yo)
   const ev = vista === 'panel' && s.eventos.find(e => e.id === eventoId)
   const pendientesMias = yo.area ? s.eventos.reduce((n, e) => n + pendientesDeArea(e, yo.area).filter(p => p.tipo !== 'tareas').length, 0) : 0
   const perfil = perfilDe(yo)
@@ -68,7 +73,7 @@ export default function App() {
   const AYUDA = {
     operativo: ['Revisa “Lo que te toca hacer”.', 'Confirma el recibido de cada OP.', 'Marca tus tareas al terminarlas.', 'Si una OP cambia, te llega un aviso.'],
     coordinador: ['Carga la OP: la IA la lee.', 'Revisa y publica: se avisa a las áreas.', 'Recuerda a las áreas atrasadas.', 'Adjunta cotización y orden del cliente.'],
-    comercial: ['Revisa lo vendido por evento.', 'Adjunta la orden del cliente.', 'Vigila los eventos en riesgo.', 'Usa la conversación del evento.'],
+    comercial: ['Revisa lo vendido por evento.', 'Adjunta la orden del cliente.', 'Vigila los eventos en riesgo.', 'Usa Conversaciones para dudas.'],
     admin: ['Gestiona usuarios y su área.', 'Ajusta las reglas de asignación.', 'Revisa la auditoría.', 'Corrige la información faltante.'],
   }
 
@@ -81,6 +86,7 @@ export default function App() {
             <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
               <Icono n={n.icono} />{n.label}
               {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
+              {n.k === 'conversaciones' && sinLeer > 0 && <span className="contador">{sinLeer}</span>}
             </button>))}
         </nav>
         <div className="como">
@@ -112,7 +118,7 @@ export default function App() {
                 <div className="notis-cab"><b>Notificaciones de {yo.area}</b>{noLeidas > 0 && <a onClick={() => dispatch({ type: 'leer' })}>Marcar todo leído</a>}</div>
                 <p className="sub notis-nota">En producción llegan también por Google Chat.</p>
                 <ul>{misNotis.slice(0, 8).map(n => (
-                  <li key={n.id} className={`${n.leida ? '' : 'nueva'} ${n.tipo}`} onClick={() => { dispatch({ type: 'leer', id: n.id }); abrirEvento(n.eventoId); setCampana(false) }}>
+                  <li key={n.id} className={`${n.leida ? '' : 'nueva'} ${n.tipo}`} onClick={() => { dispatch({ type: 'leer', id: n.id }); n.hilo ? abrirHilo(n.hilo) : abrirEvento(n.eventoId); setCampana(false) }}>
                     <span className="noti-punto" /><div>{n.texto}<span className="sub">{fecha(n.fecha)} · {n.fecha.slice(11)}</span></div></li>))}
                   {!misNotis.length && <li className="sub">Sin notificaciones.</li>}</ul>
               </div>}
@@ -121,8 +127,9 @@ export default function App() {
         </header>
         <main>
           {actual.k === 'panel' && !ev && <Panel key={yo.id} s={s} yo={yo} dispatch={dispatch} abrir={setEventoId} irTareas={() => ir('tareas')} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
-          {actual.k === 'panel' && ev && <Detalle key={ev.id} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} />}
+          {actual.k === 'panel' && ev && <Detalle key={ev.id} s={s} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} irConversacion={() => abrirHilo(ev.id)} />}
           {actual.k === 'tareas' && <MisTareas yo={yo} eventos={s.eventos} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} />}
+          {actual.k === 'conversaciones' && <Conversaciones key={yo.id} s={s} yo={yo} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} hiloInicial={hiloInicial} />}
           {actual.k === 'cargar' && <CargarOP eventos={s.eventos} dispatch={dispatch} abrirEvento={abrirEvento} />}
           {actual.k === 'admin' && <Admin estado={s} dispatch={dispatch} />}
         </main>

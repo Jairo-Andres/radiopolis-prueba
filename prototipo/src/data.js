@@ -117,9 +117,9 @@ export const EVENTOS_INICIALES = [
     acuses: { Comercial: { OP90001: 2, OP90002: 1 }, Pauta: { OP90001: 2, OP90002: 1 }, BTL: { OP90001: 2 }, Técnica: { OP90001: 1 }, Radio: { OP90001: 2 }, Digital: {} },
     hechas: { 'OP90001-0-Pauta': 1, 'OP90001-1-Pauta': 1, 'OP90001-2-Pauta': 1, 'OP90001-0-Radio': 1, 'OP90001-1-Radio': 1, 'OP90001-6-BTL': 1 },
     comentarios: [
-      { autor: 'Jefe de Técnica', area: 'Técnica', fecha: '2027-03-10 09:12', texto: '¿Ya está el rider de la tarima? Lo necesitamos 48 h antes del montaje.' },
-      { autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-10 10:40', texto: 'Está en la cotización COT-BTL-301, ítem 2. Hoy les envío el detalle de potencia.' },
-      { autor: 'Analista de Pauta', area: 'Pauta', fecha: '2027-03-11 08:05', texto: 'Llegó la OP90002 del segundo patrocinador. Por favor confirmen el recibido, el evento es mañana.' },
+      { id: 'c1', autor: 'Jefe de Técnica', area: 'Técnica', fecha: '2027-03-10 09:12', texto: '¿Ya está el rider de la tarima? Lo necesitamos 48 h antes del montaje.' },
+      { id: 'c2', autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-10 10:40', texto: '@Técnica el rider está en la cotización COT-BTL-301, ítem 2: sonido e iluminación los 3 días. Hoy les envío el detalle de potencia.', acuerdo: true, ref: { tipo: 'doc', id: 'd1' } },
+      { id: 'c3', autor: 'Analista de Pauta', area: 'Pauta', fecha: '2027-03-11 08:05', ref: { tipo: 'op', id: 'OP90002' }, texto: 'Llegó la OP90002 del segundo patrocinador. Por favor confirmen el recibido, el evento es mañana.' },
     ],
   },
   {
@@ -136,7 +136,7 @@ export const EVENTOS_INICIALES = [
       items: [C('Carpa 6×3 m con branding', ['BTL'], 1, 'unidad', 4200000), C('Pantalla LED 3×2 m', ['Técnica'], 1, 'día', 3800000), C('Impulsadores', ['BTL'], 6, 'persona', 250000)] }],
     acuses: { Comercial: { OP90010: 1 }, Pauta: { OP90010: 1 }, BTL: { OP90010: 1 }, Técnica: { OP90010: 1 }, Radio: { OP90010: 1 }, Digital: {} },
     hechas: { 'OP90010-0-Pauta': 1, 'OP90010-0-Radio': 1, 'OP90010-1-BTL': 1, 'OP90010-1-Técnica': 1 },
-    comentarios: [{ autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-09 16:30', texto: 'Carpa y pantalla confirmadas con el proveedor.' }],
+    comentarios: [{ id: 'c4', autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-09 16:30', texto: 'Carpa y pantalla confirmadas con el proveedor.' }],
   },
   {
     id: 3, nombre: 'Feria Universitaria de Ejemplo', inicio: '2027-04-02', fin: '2027-04-03',
@@ -175,6 +175,15 @@ export const NOTIFICACIONES_INICIALES = [
   N('n7', 'Digital', 3, '2027-03-08 10:00', 'Nueva OP90020 (Banco Imaginario) en Feria Universitaria de Ejemplo. Confirma el recibido y revisa tus tareas.', 'nueva'),
   N('n8', 'Pauta', 1, '2027-03-10 10:40', 'Productor BTL comentó en Festival Gastronómico de Ejemplo: “Está en la cotización COT-BTL-301, ítem 2…”', 'info', true),
 ]
+
+// Canal General: avisos que no son de un evento. Publican Pauta y el administrador.
+export const PUEDEN_AVISAR = ['Pauta']
+export const GENERAL_INICIAL = [
+  { id: 'g1', autor: 'Analista de Pauta', area: 'Pauta', fecha: '2027-03-09 09:00', texto: 'Desde esta semana todas las OP se cargan en la plataforma y ya no se reenvían por correo. Cada área confirma el recibido aquí.' },
+  { id: 'g2', autor: 'Administrador de la plataforma', area: 'Administración', fecha: '2027-03-10 08:30', texto: 'Nueva regla de asignación: las transmisiones en vivo generan tareas para @Digital y @Técnica.' },
+]
+
+export const menciones = texto => AREAS.filter(a => texto.includes('@' + a))
 
 // ---------- Lógica derivada ----------
 export function tareasDeEvento(ev) {

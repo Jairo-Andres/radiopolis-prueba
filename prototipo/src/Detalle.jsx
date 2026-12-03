@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AREAS, PERMISOS, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
+import { Hilo, noLeidos } from './Conversaciones.jsx'
 
 function Adjuntar({ ev, cerrar, dispatch }) {
   const [tipo, setTipo] = useState('Cotización BTL')
@@ -32,10 +33,9 @@ function Adjuntar({ ev, cerrar, dispatch }) {
   )
 }
 
-export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
+export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irConversacion }) {
   const [tab, setTab] = useState('resumen')
   const [adjuntar, setAdjuntar] = useState(false)
-  const [texto, setTexto] = useState('')
   const [recordados, setRecordados] = useState([])
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
   const activas = estados.filter(x => x.e.estado !== 'na')
@@ -46,7 +46,7 @@ export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
   const puedeAdjuntar = PERMISOS.adjuntar.includes(yo.area)
 
   const TABS = [['resumen', 'Resumen'], ['ops', `Órdenes de pauta · ${ev.ops.length}`], ['tareas', `Tareas · ${tareas.filter(t => ev.hechas[t.id]).length}/${tareas.length}`],
-    ['chat', `Conversación · ${ev.comentarios.length}`], ['acuses', 'Confirmaciones']]
+    ['chat', `Conversación · ${ev.comentarios.length}${noLeidos(s, yo, ev.id) ? ` (${noLeidos(s, yo, ev.id)} nuevos)` : ''}`], ['acuses', 'Confirmaciones']]
 
   return (
     <>
@@ -117,6 +117,10 @@ export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
             {activas.length > 0 && <div className={`caja ${faltan.length ? 'caja-alerta' : 'caja-ok'}`}>
               <h3><Icono n={faltan.length ? 'alerta' : 'check'} /> {faltan.length ? `Faltan ${faltan.length} ${faltan.length === 1 ? 'área' : 'áreas'}` : 'Evento listo'}</h3>
               <ul className="simple">{faltan.map(x => <li key={x.a}><b>{x.a}</b>: {x.e.texto.charAt(0).toLowerCase() + x.e.texto.slice(1)}</li>)}</ul>
+            </div>}
+            {ev.comentarios.some(c => c.acuerdo) && <div className="caja">
+              <div className="caja-cab"><h3><Icono n="check" /> Acuerdos</h3><a onClick={() => setTab('chat')}>Ver conversación →</a></div>
+              <ul className="simple acuerdos">{ev.comentarios.filter(c => c.acuerdo).map(c => <li key={c.id}><b>{c.area}:</b> {c.texto}</li>)}</ul>
             </div>}
             <div className="caja">
               <div className="caja-cab"><h3><Icono n="doc" /> Documentos</h3>
@@ -189,19 +193,9 @@ export default function Detalle({ ev, yo, verValores, verDoc, dispatch }) {
 
       {tab === 'chat' && (
         <div className="caja chat">
-          <p className="sub">Dudas y acuerdos del evento en un solo hilo, en lugar de correos sueltos. Todo queda en el registro.</p>
-          <ul className="mensajes">
-            {ev.comentarios.map((c, i) => (
-              <li key={i} className={c.autor === yo.nombre ? 'mio' : ''}>
-                <span className="avatar">{iniciales(c.area)}</span>
-                <div><div className="msg-cab"><b>{c.autor}</b><span className="sub">{c.area} · {c.fecha.slice(5).replace('-', '/')}</span></div><p>{c.texto}</p></div>
-              </li>))}
-            {!ev.comentarios.length && <li className="sub">Aún no hay mensajes.</li>}
-          </ul>
-          <form className="nuevo-msg" onSubmit={e => { e.preventDefault(); if (texto.trim()) { dispatch({ type: 'comentar', eventoId: ev.id, texto: texto.trim() }); setTexto('') } }}>
-            <input value={texto} onChange={e => setTexto(e.target.value)} placeholder={`Escribe como ${yo.nombre}…`} />
-            <button className="btn primario" disabled={!texto.trim()}><Icono n="enviar" s={14} />Enviar</button>
-          </form>
+          <div className="caja-cab"><p className="sub">Dudas y acuerdos del evento en un solo hilo. Usa @Área para avisar solo a esa área.</p>
+            <a onClick={irConversacion}>Abrir en Conversaciones →</a></div>
+          <Hilo s={s} yo={yo} hilo={ev.id} dispatch={dispatch} verDoc={verDoc} compacto />
         </div>
       )}
 

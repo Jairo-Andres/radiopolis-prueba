@@ -43,14 +43,26 @@ Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en produc
 | Comercial | Valor neto vendido, clientes, eventos en riesgo, eventos sin orden del cliente | Riesgos de ejecución y patrocinios vendidos |
 | Administrador | Usuarios activos, acciones del día, líneas de OP sin regla, documentos faltantes | Calidad de la información y actividad reciente |
 
-La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que cambió, recordatorios, comentarios). En producción saldrían también por Google Chat vía n8n.
+La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que cambió, recordatorios, menciones y comentarios). En producción saldrían también por Google Chat vía n8n.
+
+### Conversaciones
+
+En la barra lateral, **Conversaciones** reúne en una bandeja:
+
+- **General:** avisos que no son de un evento (cambios de proceso, reglas, proveedores). Publican Pauta y el administrador; las demás áreas lo leen.
+- **Un hilo por evento**, ordenados por último mensaje y con contador de no leídos. Las áreas operativas ven por defecto solo los eventos donde participan.
+- **Menciones `@Área`:** notifican solo a esa área (resaltadas en ámbar para quien las recibe).
+- **Adjuntar referencia:** el mensaje puede enlazar una OP o un documento del evento, que se abre en el visor.
+- **Acuerdos:** Pauta o el administrador marcan un mensaje como acuerdo; queda en el panel lateral y en el resumen del evento.
+
+El mismo hilo aparece en la pestaña **Conversación** del evento.
 
 ## Recorrido sugerido (5 minutos)
 
 1. **Como Analista de Pauta:** en "Áreas por perseguir" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
 2. **Cargar OP → "Usar la OP de ejemplo OP90003":** compara el PDF con lo que leyó la IA, revisa el evento sugerido y las validaciones, y publica. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
 3. **Como Coordinador Digital → Mis tareas:** confirma el recibido de OP90003 y marca tareas. Abre la OP: el PDF original está bloqueado porque trae valores.
-4. **En el evento → Conversación:** escribe un mensaje; **→ Tareas:** solo puedes marcar las de tu área.
+4. **Conversaciones:** como Jefe de Técnica, en el hilo del Festival escribe con **@Pauta** y adjunta la cotización. Cambia a Analista de Pauta: la campana muestra la mención y al pulsarla abre el hilo; marca el mensaje como **acuerdo**. En el evento → **Tareas** solo puedes marcar las de tu área.
 5. **Como Jefe de Técnica:** OP90001 aparece con "Cambios sin ver" y la lista de lo que cambió desde la v1.
 6. **Como Administrador → Administración:** crea un usuario, crea una regla (por ejemplo, formato contiene "VIDEO" → Digital y Radio) y mira la vista previa; en **Auditoría** aparece todo lo que hiciste.
 7. **Nuevo evento** (Pauta, Comercial o Administrador) y **Adjuntar** un PDF propio: se abre en el visor.

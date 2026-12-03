@@ -1,6 +1,6 @@
 // Estado de la demo en memoria. Cada acción deja registro en la auditoría,
 // como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
-import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, areasDeLinea, opsDeArea } from './data.js'
+import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea } from './data.js'
 
 export const estadoInicial = {
   eventos: EVENTOS_INICIALES,
@@ -8,14 +8,16 @@ export const estadoInicial = {
   reglas: REGLAS_INICIALES,
   auditoria: AUDITORIA_INICIAL,
   notificaciones: NOTIFICACIONES_INICIALES,
+  general: GENERAL_INICIAL,
+  lecturas: {}, // { usuarioId: { hilo: mensajes leídos } }; hilo = id del evento o 'general'
   usuarioId: 3, // empieza como Analista de Pauta
 }
 
 const ahora = () => `${HOY} ${new Date().toTimeString().slice(0, 5)}`
 const conAuditoria = (s, usuario, accion, detalle) => ({ ...s, auditoria: [{ fecha: ahora(), usuario, accion, detalle }, ...s.auditoria] })
 // En producción estas notificaciones salen por Google Chat vía n8n; aquí se ven en la campana
-const notificar = (s, areas, eventoId, texto, tipo = 'info') => ({ ...s, notificaciones: [
-  ...areas.map(area => ({ id: `${Date.now()}-${area}-${Math.random()}`, area, eventoId, texto, tipo, fecha: ahora(), leida: false })),
+const notificar = (s, areas, eventoId, texto, tipo = 'info', hilo) => ({ ...s, notificaciones: [
+  ...areas.map(area => ({ id: `${Date.now()}-${area}-${Math.random()}`, area, eventoId, hilo, texto, tipo, fecha: ahora(), leida: false })),
   ...s.notificaciones] })
 const editarEvento = (s, id, fn) => ({ ...s, eventos: s.eventos.map(e => e.id === id ? fn(e) : e) })
 
@@ -74,11 +76,31 @@ export function reducer(s, a) {
       return { ...s, notificaciones: s.notificaciones.map(x => (a.id ? x.id === a.id : x.area === yo.area) ? { ...x, leida: true } : x) }
 
     case 'comentar': {
-      const c = { autor: yo.nombre, area: yo.area || 'Administración', fecha: ahora(), texto: a.texto }
+      const c = { id: `m${Date.now()}`, autor: yo.nombre, area: yo.area || 'Administración', fecha: ahora(), texto: a.texto, ref: a.ref }
+      const mencionadas = menciones(a.texto).filter(x => x !== yo.area)
+      if (!a.eventoId) { // canal General
+        const n = notificar({ ...s, general: [...s.general, c] }, mencionadas.length ? mencionadas : AREAS.filter(x => x !== yo.area), null,
+          `Aviso general de ${yo.nombre}: “${a.texto.slice(0, 80)}”`, mencionadas.length ? 'mencion' : 'aviso', 'general')
+        return conAuditoria(n, yo.nombre, 'Publicó aviso general', `“${a.texto.slice(0, 60)}”`)
+      }
       const n = editarEvento(s, a.eventoId, e => ({ ...e, comentarios: [...e.comentarios, c] }))
-      const areas = AREAS.filter(x => x !== yo.area && (x === 'Pauta' || opsDeArea(ev, x).length))
-      const n2 = notificar(n, areas, ev.id, `${yo.nombre} comentó en ${ev.nombre}: “${a.texto.slice(0, 70)}”`)
-      return conAuditoria(n2, yo.nombre, 'Comentó', `${ev.nombre}: “${a.texto.slice(0, 50)}”`)
+      const participantes = AREAS.filter(x => x !== yo.area && (x === 'Pauta' || opsDeArea(ev, x).length) && !mencionadas.includes(x))
+      let n2 = notificar(n, mencionadas, ev.id, `${yo.nombre} mencionó a tu área en ${ev.nombre}: “${a.texto.slice(0, 70)}”`, 'mencion', ev.id)
+      n2 = notificar(n2, participantes, ev.id, `${yo.nombre} comentó en ${ev.nombre}: “${a.texto.slice(0, 70)}”`, 'info', ev.id)
+      return conAuditoria(n2, yo.nombre, 'Comentó', `${ev.nombre}: “${a.texto.slice(0, 50)}”${mencionadas.length ? ` · mencionó a ${mencionadas.join(', ')}` : ''}`)
+    }
+
+    case 'acuerdo': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, comentarios: e.comentarios.map(c => c.id === a.id ? { ...c, acuerdo: !c.acuerdo } : c) }))
+      const c = ev.comentarios.find(c => c.id === a.id)
+      return conAuditoria(n, yo.nombre, c.acuerdo ? 'Quitó acuerdo' : 'Marcó acuerdo', `${ev.nombre}: “${c.texto.slice(0, 60)}”`)
+    }
+
+    case 'leerHilo': {
+      const mias = s.lecturas[yo.id] || {}
+      if (mias[a.hilo] === a.n) return s
+      return { ...s, lecturas: { ...s.lecturas, [yo.id]: { ...mias, [a.hilo]: a.n } },
+        notificaciones: s.notificaciones.map(x => x.area === yo.area && x.hilo === a.hilo ? { ...x, leida: true } : x) }
     }
 
     case 'guardarUsuario': {
