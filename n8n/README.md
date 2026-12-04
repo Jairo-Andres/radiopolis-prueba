@@ -10,7 +10,7 @@ Dos flujos listos para importar en n8n que implementan la propuesta rápida del 
 
 Los JSON se generan con `python scripts/generar_n8n.py n8n` a partir de `codigo/`; si cambias un `.js`, vuelve a generarlos.
 
-> **Estado (probado en n8n Cloud, datos ficticios):** el flujo 1 se ejecutó con Drive, Sheets y Gmail reales: 11 tareas en 5 áreas y 5 correos a los jefes, sin pesos. El flujo 2 registró el acuse con un enlace válido (200) y rechazó uno alterado (403). La respuesta de Gemini se simuló (*pin data*) porque la clave usada devolvió 403; falta repetir con una clave de AI Studio válida.
+> **Estado (probado en n8n Cloud con Gemini real, datos ficticios):** Gemini leyó `OP90001-v1.pdf` (6 líneas, cliente, evento y subtotal neto correctos). En el primer intento tomó el TOTAL con impuestos; la validación de sumas lo detuvo como *Por revisar* y avisó a Pauta, y se precisó la instrucción. Con Sheets y Gmail reales: 11 tareas en 5 áreas, correos a los jefes sin pesos, fila en `OP`, acuse válido (200), enlace alterado rechazado (403) y PDF repetido ignorado.
 
 ## Instalación
 
@@ -39,7 +39,7 @@ Los JSON se generan con `python scripts/generar_n8n.py n8n` a partir de `codigo/
    | `secreto` | Firma los enlaces de recibido (texto largo aleatorio; el mismo en el flujo 2). |
    | `urlRecibido` | URL de producción del webhook del flujo 2 (`…/webhook/radiopolis-recibido`). |
    | `correoPauta` | A quién avisar cuando una OP queda por revisar o un área no tiene jefe. |
-   | `modelo` | Modelo de Gemini (por defecto `gemini-2.5-flash`). |
+   | `modelo` | Modelo de Gemini (por defecto `gemini-3.5-flash-lite`). |
 
    En n8n propio también hay que permitir `crypto` en los nodos Code (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`).
 

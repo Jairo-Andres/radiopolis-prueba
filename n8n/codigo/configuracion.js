@@ -4,6 +4,6 @@ const cfg = {
   secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido: texto largo aleatorio
   urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2 (…/webhook/radiopolis-recibido)
   correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe
-  modelo: 'gemini-2.5-flash',                // modelo de Gemini
+  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini
 };
 return $input.all().map(i => ({ json: { ...i.json, cfg } }));

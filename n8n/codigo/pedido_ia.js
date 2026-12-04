@@ -14,7 +14,7 @@ const esquema = {
     ejecutivo: { type: 'string' },
     evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },
     observaciones: { type: 'string' },
-    total_neto: { type: 'number', description: 'Total neto en pesos según el PDF' },
+    total_neto: { type: 'number', description: 'SUB-TOTAL de la columna VALOR NETO (antes de impuestos). No uses el TOTAL final, que incluye impuestos.' },
     lineas: {
       type: 'array',
       items: {
