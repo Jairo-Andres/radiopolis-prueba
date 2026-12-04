@@ -269,6 +269,17 @@ flowchart TB
 - **n8n se mantiene** para notificaciones y recordatorios: el equipo ya lo conoce y cambiar un mensaje no exige desplegar código.
 - **El LLM solo propone.** Toda extracción entra como `borrador`; Pauta la confirma en la interfaz.
 
+**Tecnologías evaluadas (elegidas y descartadas):**
+
+| Necesidad | Elegida | Descartada | Por qué |
+|---|---|---|---|
+| Frontend | React + Vite | Next.js | Herramienta interna: no necesita SEO ni renderizado en servidor; un sitio estático es más simple y barato. |
+| Base de datos | PostgreSQL (Supabase) | NoSQL (documentos) | Los datos son relacionales (evento → clientes → OP → versiones → líneas → tareas) y los permisos por rol se resuelven con RLS en la propia base. |
+| Lógica de negocio | FastAPI con pruebas | Dejarla en nodos de n8n | En n8n la lógica no se versiona ni se prueba bien; n8n queda solo para avisos. |
+| Lectura del PDF | LLM con esquema fijo + validación de sumas | Parser por posiciones | El formato del CRM puede cambiar y las observaciones son texto libre; el LLM tolera variaciones y la validación atrapa errores. |
+| Salida del LLM | JSON con esquema fijo | Texto libre | Un esquema se valida automáticamente; el texto libre no. |
+| Carga de OP (propuesta rápida) | Carpeta de Drive | Google Forms | Pauta ya trabaja con el PDF: basta soltarlo en la carpeta, sin llenar campos. |
+
 ### 3.2 Modelo de datos
 
 ```mermaid
