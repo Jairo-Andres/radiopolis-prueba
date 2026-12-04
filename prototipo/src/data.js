@@ -177,13 +177,16 @@ export const EVENTOS_INICIALES = [
     acuses: { Comercial: { OP90001: 2, OP90002: 1 }, Pauta: { OP90001: 2, OP90002: 1 }, BTL: { OP90001: 2 }, Técnica: { OP90001: 1 }, Radio: { OP90001: 2 }, Digital: {} },
     fichas: {
       'OP90001-4': { texto: 'Reel 1 antes del evento (invitación) y reel 2 el sábado con la marca en la zona de comidas. Copy lo aprueba la agencia 2 días antes.', por: 'Ejecutivo Comercial 1', en: '2027-03-08 11:00' },
-      'OP90002-4': { texto: 'Stand de 3x3 m junto a la tarima, degustación de bebidas de 12 a 6 p. m. Según la cotización BTL: carpa, 2 neveras y 4 impulsadoras.', por: 'Ejecutivo Comercial 1', en: '2027-03-11 08:30' },
+      'OP90001-6': { texto: 'Stand de marca 3×3 m junto a la tarima, con entrega de muestras de bebida. Según la cotización BTL: 3.000 muestras, 4 impulsadores y 1 coordinador.', por: 'Ejecutivo Comercial 1', en: '2027-03-11 08:30' },
     },
     hechas: { 'OP90001-0-Pauta': H('Analista de Pauta', '2027-03-06 10:00'), 'OP90001-1-Pauta': H('Analista de Pauta', '2027-03-06 10:05'), 'OP90001-2-Pauta': H('Analista de Pauta', '2027-03-10 16:00'),
       'OP90001-0-Radio': H('Programador de Radio', '2027-03-07 09:30'), 'OP90001-1-Radio': H('Programador de Radio', '2027-03-07 09:40'), 'OP90001-6-BTL': H('Productor BTL', '2027-03-11 09:00') },
     acuseFechas: { Comercial: { OP90001: '2027-03-10 16:00', OP90002: '2027-03-11 07:55' }, Pauta: { OP90001: '2027-03-10 15:03', OP90002: '2027-03-11 08:02' },
       BTL: { OP90001: '2027-03-10 18:30' }, Técnica: { OP90001: '2027-03-06 11:41' }, Radio: { OP90001: '2027-03-10 17:20' } },
-    limites: {}, responsables: {},
+    // Casos de ejemplo: una tarea vencida (Radio), una que vence mañana (Digital) y tareas asignadas a auxiliares,
+    // para ver “Mis tareas” de alguien que no es jefe. Las demás caen en el jefe y el plazo por defecto del área.
+    limites: { 'OP90002-0-Radio': '2027-03-09', 'OP90001-5-Digital': '2027-03-12' },
+    responsables: { 'OP90001-4-Digital': 10, 'OP90001-5-Técnica': 9, 'OP90002-4-Técnica': 9 },
     ejecutado: { 'OP90001-0': 40, 'OP90001-1': 36, 'OP90001-4': 1 },
     evidencias: {
       'OP90001-0': [E('x1', 'Certificado de emisión Emisora A, 1–10 mar', 'evidencias/cert-emision-a.svg', 'Programador de Radio', 'Radio', '2027-03-10 18:00', '40 de 60 promos emitidas; el resto sale del 11 al 14.')],

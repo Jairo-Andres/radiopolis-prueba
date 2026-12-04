@@ -1,6 +1,10 @@
-# Radiopolis · Del OP al evento listo
+# Radiopolis · De la OP al evento listo
 
-Prueba técnica — Desarrollador IA. Todos los datos usados son ficticios (OP90001 y OP90002 de ejemplo).
+Prueba técnica — Desarrollador IA · Jairo Andrés Sierra Combariza
+
+Repositorio: https://github.com/Jairo-Andres/radiopolis-prueba · Prototipo: https://radiopolis-prototipo.vercel.app
+
+Todos los datos son ficticios: las dos OP de ejemplo de la prueba (OP90001 y OP90002) y documentos inventados con el mismo formato.
 
 **Dónde está cada punto pedido**
 
@@ -94,6 +98,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 | La IA extrae mal un valor o una cantidad | Esquema JSON fijo, validación de sumas (subtotal = Σ líneas), revisión humana antes de publicar |
 | Se vincula una OP al evento equivocado | La IA sugiere el evento con su nivel de confianza; Pauta confirma |
 | Fuga de valores en pesos a áreas no autorizadas | Seguridad a nivel de fila/columna en la base de datos y notificaciones sin pesos |
+| Datos comerciales reales enviados al LLM | La capa gratuita de Gemini permite a Google usar el contenido para mejorar sus productos y que lo revisen personas; con OP reales se usa la modalidad de pago (proyecto con facturación activa) |
 | Las áreas no adoptan la herramienta | Avisar por los canales que ya usan (correo, Google Chat) y que el acuse sea un clic |
 | Formato del PDF del CRM cambia | La extracción usa un LLM con esquema, no posiciones fijas; casos de prueba con OP de ejemplo |
 
@@ -106,7 +111,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 **Herramientas y por qué:**
 - **n8n** (ya existe): orquesta todo sin desplegar un servidor nuevo.
 - **Google Drive**: carpeta "OP entrantes" donde Pauta deja el PDF y carpeta `Evidencias` para las pruebas de las tareas.
-- **LLM con salida estructurada** (Google Gemini `gemini-3.5-flash-lite`, por ser parte del ecosistema Google y tener capa gratuita) desde un nodo HTTP de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
+- **LLM con salida estructurada** (Google Gemini `gemini-3.5-flash-lite`, por ser parte del ecosistema Google; la capa gratuita sirve para probar con datos ficticios y con OP reales se activa la facturación) desde un nodo HTTP de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
 - **Google Sheets**: los datos y la configuración, visibles y editables por personas no técnicas. Suficiente para decenas de eventos al mes (S4).
 - **Gmail**: avisos a cada jefe de área y a Pauta (Google Chat se puede sumar con su nodo de n8n).
 - **Formulario web servido por n8n** (enlace *Reportar avance* en cada tarea): nota y evidencia desde el celular, sin cuentas nuevas. Se eligió sobre Google Forms porque cada enlace va firmado para una sola tarea y muestra qué entregar y qué prueba dejar.
@@ -125,7 +130,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 | Documentos faltantes | No incluido en esta versión: la cotización BTL y la orden del cliente no entran todavía al flujo (ver límites). |
 | Recordatorios y plazos | Revisión diaria 7:00 a. m.: tareas vencidas o que vencen en 2 días y OP sin confirmar → correo al jefe de cada área con los enlaces para resolverlo, y resumen para Pauta. La fecha límite por defecto es el día anterior al evento (la IA lee la fecha del evento); el jefe la ajusta en la hoja. |
 | Panel por área | Pestaña `Tablero`: por área, tareas, hechas, pendientes, vencidas y OP sin confirmar de la versión vigente, con semáforo (Atención / En curso / Lista), y las OP que esperan a Pauta. Solo fórmulas, sin pesos. |
-| Valores en pesos ocultos | Los valores van en un archivo aparte, compartido solo con Comercial, Pauta y BTL. Los avisos a Técnica, Radio y Digital no incluyen pesos ni el PDF original. |
+| Valores en pesos ocultos | Los avisos a Técnica, Radio y Digital no incluyen pesos ni el PDF original. En la versión probada todas las pestañas están en una misma hoja: antes de compartirla con esas áreas, `Lineas` y `Borradores` pasan a un archivo aparte, solo para Comercial, Pauta y BTL (semana 1). |
 
 ### 2.2 Flujos de n8n
 
@@ -154,13 +159,13 @@ flowchart LR
 | 3. Tareas y evidencias | Botón *Reportar avance* | Página con la tarea (plazo, responsable, qué entregar y qué prueba) y formulario; guarda nota y evidencia (obligatoria para marcar hecha) en Drive, `Tareas` y `Notas`, y confirma lo guardado y lo que le queda al área. |
 | 4. Revisión diaria | 7:00 a. m. | A cada jefe: OP sin confirmar, vencidas, por vencer y demás pendientes, cada una con su botón. A Pauta y Comercial: indicadores, avance por evento y por área, vencidas, confirmaciones faltantes, OP por revisar y áreas sin jefe. |
 | 5. Publicar OP aprobada | Cada 5 minutos | Toma la OP que Pauta pasó a *Aprobada*, la arma desde `Borradores` y la publica igual que el flujo 1. |
-| 6. Reiniciar demo (solo prototipo) | Botón del Tablero | Pide confirmación, vacía los datos de ejemplo y vuelve a cargar las OP de muestra en orden para repetir la demo desde cero. |
+| 6. Reiniciar demo (solo prototipo) | Botón del Tablero | Pide confirmación, vacía los datos de ejemplo y vuelve a cargar las OP de muestra en orden para repetir la demo desde cero; al final deja avance de ejemplo (confirmaciones, responsables, tareas hechas con evidencia, una vencida, otras por vencer y notas). |
 
 Los seis flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
 **Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
-**Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área, si es jefe y si está activo), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
+**Hojas de Google Sheets (implementadas):** `Guía` (qué es cada pestaña y quién la edita), `Tablero` (con botón para reiniciar la demo), `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Confirmaciones`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área, si es jefe y si está activo), `Reglas`, `Catalogo`. En producción, `Lineas` y `Borradores` van en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
 
 **Correos claros:** plantilla HTML común con etiqueta de color por tipo de aviso, botón principal arriba, cada tarea como tarjeta (qué entregar, prueba, fecha límite y enlace) y enlace directo a la pestaña de la hoja que corresponde. El enlace a la hoja solo se comparte con jefes y Pauta; los miembros trabajan con el enlace firmado de su tarea.
 
@@ -170,14 +175,14 @@ Los seis flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
 Los cinco flujos ya están construidos y probados con datos ficticios; las dos semanas son para ponerlos en marcha con la gente:
 
-- **Semana 1:** cargar usuarios reales, revisar reglas y catálogo con cada área, flujos 1, 2 y 5 con OP reales. Prueba con Pauta y un área.
+- **Semana 1:** separar en otro archivo las pestañas con pesos y quitar las cifras de la columna `motivos` de `OP`, activar la facturación de Gemini, cargar usuarios reales, revisar reglas y catálogo con cada área, flujos 1, 2 y 5 con OP reales. Prueba con Pauta y un área.
 - **Semana 2:** flujos 3 y 4, plantillas por tipo de evento, tablero y ajustes con todas las áreas en un evento real. Se mide cuánto tardan las áreas en confirmar y cuántas OP necesitaron revisión.
 
 **Qué resuelve:** registro de quién recibió qué versión y cuándo, aviso inmediato con lo que cambió, qué entregar y qué prueba dejar por línea, plazos vigilados y un tablero básico.
 
 **Límites (y por qué no es la solución final):**
 - Sheets no es una base relacional: sin integridad entre evento, OP y líneas, y fácil de romper editando a mano.
-- Permisos por archivo, no por fila: ocultar pesos obliga a duplicar datos.
+- Permisos por archivo, no por fila: ocultar pesos obliga a separar archivos. Hoy la hoja probada es una sola y el motivo de *Por revisar* puede incluir cifras.
 - Sin interfaz propia: el tablero es una hoja filtrada y las acciones van por formularios y enlaces.
 - Auditoría débil: quien tenga edición puede alterar el historial (se mitiga con el historial de versiones de Sheets y hojas protegidas).
 - La lógica queda repartida en nodos de n8n: difícil de probar y versionar a medida que crece (aquí se mitiga con el código de los nodos en archivos `.js` y un generador).
@@ -222,12 +227,13 @@ flowchart TB
 
   U1 & U2 & U3 --> FE
   FE --> AUTH
-  FE -->|supabase-js con RLS:<br/>confirmar borrador, acuses, tareas| DB
+  FE -->|supabase-js con RLS:<br/>consultas, acuses, tareas| DB
+  FE -->|confirmar borrador| API
   FE -->|subir PDF y evidencias| ST
   ST -->|archivo nuevo| API
   CRM -.->|reemplaza el PDF| API
   API --> Q --> LLM
-  API -->|OP en borrador| DB
+  API -->|OP en borrador; al confirmar,<br/>versión, líneas y tareas| DB
   DB -->|webhook: nueva versión,<br/>OP por revisar| N8N
   N8N -->|consulta vencidas y<br/>OP sin confirmar| DB
   N8N --> CHAT
@@ -299,7 +305,7 @@ erDiagram
   TAREAS ||--o{ EVIDENCIAS : prueba
   OP_VERSIONES ||--o{ NOTIFICACIONES : avisa
   AREAS ||--o{ NOTIFICACIONES : recibe
-  OP_VERSIONES ||--o| TRABAJOS : extrae
+  OP_VERSIONES |o--o| TRABAJOS : extrae
   USUARIOS ||--o{ DOCUMENTOS : sube
 
   AREAS {
@@ -359,6 +365,15 @@ erDiagram
     int op_id FK
     int version
     date fecha_emision
+    date periodo_desde
+    date periodo_hasta
+    text mes_facturado
+    numeric subtotal_bruto
+    numeric subtotal_neto
+    numeric impuestos
+    numeric total
+    text observaciones
+    text propuesta_ref "PW"
     timestamptz publicada_en
     text estado
     text pdf_path
@@ -378,7 +393,12 @@ erDiagram
     int duracion
     int cantidad
     numeric tarifa
+    numeric valor_total
+    numeric descuento_pct
+    numeric valor_bruto
+    numeric comision_agencia_pct
     numeric valor_neto
+    int producto_id FK
   }
   PRODUCTOS {
     int id PK
@@ -391,7 +411,7 @@ erDiagram
     int id PK
     int op_linea_id FK
     text detalle_cliente
-    int autor_id FK
+    uuid autor_id FK
     timestamptz actualizada
   }
   PLANTILLAS_TAREA {
@@ -466,7 +486,8 @@ erDiagram
   }
   TRABAJOS {
     bigint id PK
-    int op_version_id FK
+    text pdf_path "archivo por leer"
+    int op_version_id FK "null hasta crear el borrador"
     text estado "pendiente, procesando, listo, error"
     int intentos
     text error
@@ -522,7 +543,7 @@ erDiagram
 Notas clave:
 - **`op_versiones` es inmutable:** un ajuste crea una fila nueva. El diff entre versiones se calcula comparando sus `op_lineas`.
 - **`acuses` apunta a una versión**, no a la OP: así se sabe si Técnica vio el ajuste del 8 de marzo o solo la versión original.
-- **Valores en pesos:** `tarifa` y `valor_neto` se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
+- **Valores en pesos:** las columnas de valores de `op_lineas` (tarifa, totales, descuento, comisión) y de `op_versiones` (subtotales, impuestos, total) se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
 - **`reglas_area`** hace configurable el mapeo línea → área (en la propuesta rápida, la hoja `Reglas`), editable por un administrador sin desplegar.
 - **`auditoria`** se llena con triggers de PostgreSQL.
 - **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos: un hilo por evento y un canal **General** (`evento_id` nulo, donde publican Pauta y el administrador). Las `menciones` (@Área) notifican solo a esas áreas, `acuerdo` marca las decisiones que se muestran en el resumen del evento y `ref_tipo`/`ref_id` enlazan el mensaje a una OP o documento. `lecturas` guarda el último mensaje leído por usuario y hilo para calcular los no leídos.
@@ -558,6 +579,9 @@ El administrador no ve valores (mínimo privilegio): gestiona la plataforma, no 
 - Prompts y esquemas versionados junto al código.
 - CI en GitHub Actions: lint, pruebas, despliegue del frontend en Vercel y del backend en contenedor.
 - La lógica de negocio vive en la base (RLS, triggers) y en FastAPI; n8n solo envía mensajes, para no tener reglas escondidas en flujos.
+- Entornos separados de pruebas y producción; las claves van en variables de entorno, nunca en el repositorio.
+- Respaldos automáticos de la base y de los archivos, con prueba periódica de restauración.
+- Monitoreo: errores del backend y trabajos de lectura fallidos (`trabajos`) avisan a quien mantiene la aplicación.
 
 ### 3.5 Plan de adopción
 

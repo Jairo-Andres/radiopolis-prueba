@@ -1,6 +1,6 @@
 # Radiopolis · Prueba técnica Desarrollador IA
 
-Del OP (orden de pauta en PDF) al evento listo: un lugar único por evento, tareas por área, acuse de recibo por versión y alertas de cambios.
+De la OP (orden de pauta en PDF) al evento listo: un lugar único por evento, tareas por área, acuse de recibo por versión y alertas de cambios.
 
 | Entregable | Dónde |
 |---|---|
