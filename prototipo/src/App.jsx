@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState } from 'react'
 import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
-import { Icono, Modal, Visor } from './ui.jsx'
+import { Confirmar, Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
 import Detalle from './Detalle.jsx'
 import MisTareas from './MisTareas.jsx'
@@ -50,6 +50,7 @@ export default function App() {
   const [hiloInicial, setHiloInicial] = useState(null)
   const [nuevo, setNuevo] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [reiniciar, setReiniciar] = useState(false)
 
   const NAV = [
     { k: 'panel', corto: 'Panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista', ver: true },
@@ -86,7 +87,7 @@ export default function App() {
     operativo: pendientesMias ? `Tienes ${pendientesMias} ${pendientesMias === 1 ? 'OP' : 'OP'} por confirmar. Empieza por “Lo que te toca hacer”.` : `${yo.area} está al día. Aquí ves los eventos donde participas.`,
     coordinador: 'Sigue que cada área reciba y confirme la OP vigente. Recuerda a las que estén atrasadas.',
     comercial: 'Lo vendido y si se está preparando a tiempo.',
-    admin: 'Calidad de la información y uso de la plataforma. Ves los eventos sin valores en pesos.',
+    admin: `Calidad de la información y uso de la plataforma.${verValores ? '' : ' Ves los eventos sin valores en pesos.'}`,
   }
   const AYUDA = {
     operativo: ['Revisa “Lo que te toca hacer”.', 'Confirma el recibido de cada OP.', 'Marca tus tareas al terminarlas.', 'Si una OP cambia, te llega un aviso.'],
@@ -121,7 +122,7 @@ export default function App() {
             </select></label>
         </div>
         {!verValores && <p className="permiso"><Icono n="candado" s={12} /> Este usuario no ve valores en pesos</p>}
-        <button className="reiniciar" onClick={() => { if (confirm('¿Volver a los datos iniciales de la demo? Se pierden los cambios hechos.')) { dispatch({ type: 'reiniciar' }); ir('panel') } }}>
+        <button className="reiniciar" onClick={() => { setReiniciar(true); setMenu(false) }}>
           <Icono n="cambio" s={12} />Reiniciar datos de la demo</button>
       </aside>
 
@@ -177,6 +178,10 @@ export default function App() {
       </div>
 
       {doc && <Visor key={doc.kind + (doc.op?.numero || doc.doc?.id) + (doc.version?.v || '')} doc={doc} cerrar={() => setDoc(null)} verValores={verValores} />}
+      {reiniciar && <Confirmar titulo="Reiniciar datos de la demo" sub="Vuelve al estado con el que empieza la prueba" icono="cambio" tono="ambar" textoAceptar="Reiniciar" tonoAceptar="ambar"
+        aceptar={() => { dispatch({ type: 'reiniciar' }); ir('panel') }} cerrar={() => setReiniciar(false)}>
+        <p>Se borran los cambios hechos en este navegador: confirmaciones, tareas, evidencias, mensajes, usuarios y reglas. Los datos solo viven en este navegador, así que no afecta a nadie más.</p>
+      </Confirmar>}
       {nuevo && <NuevoEvento cerrar={() => setNuevo(false)} crear={d => { dispatch({ type: 'crearEvento', datos: d }); setNuevo(false) }} />}
     </div>
   )

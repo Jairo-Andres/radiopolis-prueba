@@ -1,24 +1,35 @@
 import { useState } from 'react'
 import { AREAS, AREAS_CON_VALORES, PERMISOS, QUE_HACE, areasDeLinea, iniciales } from './data.js'
-import { Icono, Modal } from './ui.jsx'
+import { Confirmar, Icono, Modal } from './ui.jsx'
 
 const VACIO_U = { nombre: '', email: '', area: 'Pauta', rol: 'usuario', activo: true }
 
-function FormUsuario({ inicial, cerrar, guardar }) {
+function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
   const [u, setU] = useState(inicial)
   const set = (k, v) => setU({ ...u, [k]: v })
-  const valido = u.nombre.trim() && /.+@.+\..+/.test(u.email)
+  // Al pasar a usuario de área, debe quedar con un área asignada
+  const setRol = rol => setU({ ...u, rol, area: rol === 'usuario' && !u.area ? AREAS[0] : u.area })
+  const otrosAdmins = usuarios.filter(x => x.id !== u.id && x.rol === 'admin' && x.activo).length
+  const ultimoAdmin = inicial.rol === 'admin' && inicial.activo && !otrosAdmins
+  const soyYo = u.id === yoId
+  const correoRepetido = usuarios.some(x => x.id !== u.id && x.email.trim().toLowerCase() === u.email.trim().toLowerCase())
+  const correoOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email.trim())
+  const problema = correoRepetido ? 'Ya existe un usuario con ese correo.'
+    : ultimoAdmin && (u.rol !== 'admin' || !u.activo) ? 'Es el único administrador activo: crea otro antes de quitarle el rol o desactivarlo.'
+    : soyYo && !u.activo ? 'No puedes desactivar tu propio usuario.' : ''
+  const valido = u.nombre.trim() && correoOk && !problema
   return (
     <Modal titulo={<><Icono n="usuario" />{inicial.id ? 'Editar usuario' : 'Nuevo usuario'}</>} sub="El acceso es con la cuenta corporativa de Google; aquí solo se asigna el área y el rol." cerrar={cerrar} ancho={520}>
       <div className="form">
         <label>Nombre<input value={u.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej.: Productor BTL 2" /></label>
-        <label>Correo corporativo<input value={u.email} onChange={e => set('email', e.target.value)} placeholder="usuario@radiopolis.example" /></label>
+        <label>Correo corporativo<input type="email" value={u.email} onChange={e => set('email', e.target.value)} placeholder="usuario@radiopolis.example" />{u.email && !correoOk && <span className="error-campo">Escribe un correo válido.</span>}</label>
         <div className="form-fila">
-          <label>Rol<select value={u.rol} onChange={e => set('rol', e.target.value)}><option value="usuario">Usuario de área</option><option value="admin">Administrador</option></select></label>
+          <label>Rol<select value={u.rol} onChange={e => setRol(e.target.value)}><option value="usuario">Usuario de área</option><option value="admin">Administrador</option></select></label>
           <label>Área<select value={u.area || ''} onChange={e => set('area', e.target.value || null)}>
             {u.rol === 'admin' && <option value="">Sin área</option>}{AREAS.map(a => <option key={a}>{a}</option>)}</select></label>
         </div>
         <label className="check"><input type="checkbox" checked={u.activo} onChange={e => set('activo', e.target.checked)} />Usuario activo (puede ingresar)</label>
+        {problema && <p className="error-campo bloque"><Icono n="alerta" s={13} />{problema}</p>}
         <p className="sub">{u.area ? `Con el área ${u.area} ${AREAS_CON_VALORES.includes(u.area) ? 'verá' : 'no verá'} valores en pesos.` : 'Sin área: administra la plataforma pero no ve valores ni tiene tareas.'}</p>
         <div className="acciones"><button className="btn primario" disabled={!valido} onClick={() => { guardar(u); cerrar() }}>Guardar</button><button className="btn" onClick={cerrar}>Cancelar</button></div>
       </div>
@@ -51,6 +62,7 @@ export default function Admin({ estado, dispatch }) {
   const [editU, setEditU] = useState(null)
   const [editR, setEditR] = useState(null)
   const [filtroAud, setFiltroAud] = useState('')
+  const [borrar, setBorrar] = useState(null)
   const { usuarios, reglas, auditoria } = estado
   const lineasPrueba = [...new Map(estado.eventos.flatMap(e => e.ops.flatMap(o => o.versiones.at(-1).lineas))
     .map(l => [`${l.medio}|${l.programa}|${l.formato}`, l])).values()]
@@ -113,7 +125,7 @@ export default function Admin({ estado, dispatch }) {
                     <button className="icono-btn" title="Subir prioridad" onClick={() => dispatch({ type: 'moverRegla', id: r.id, dir: -1 })}><Icono n="arriba" s={14} /></button>
                     <button className="icono-btn" title="Bajar prioridad" onClick={() => dispatch({ type: 'moverRegla', id: r.id, dir: 1 })}><Icono n="abajo" s={14} /></button>
                     <button className="btn chico" onClick={() => setEditR(r)}>Editar</button>
-                    <button className="icono-btn rojo" title="Eliminar" onClick={() => dispatch({ type: 'borrarRegla', id: r.id })}><Icono n="basura" s={14} /></button>
+                    <button className="icono-btn rojo" title="Eliminar" onClick={() => setBorrar(r)}><Icono n="basura" s={14} /></button>
                   </td>
                 </tr>))}</tbody>
             </table></div>
@@ -139,7 +151,17 @@ export default function Admin({ estado, dispatch }) {
           </table></div>
         </div>)}
 
-      {editU && <FormUsuario inicial={editU} cerrar={() => setEditU(null)} guardar={u => dispatch({ type: 'guardarUsuario', usuario: u })} />}
+      {editU && <FormUsuario inicial={editU} usuarios={usuarios} yoId={estado.usuarioId} cerrar={() => setEditU(null)} guardar={u => dispatch({ type: 'guardarUsuario', usuario: u })} />}
+      {borrar && (() => {
+        const sinRegla = lineasPrueba.filter(l => areasDeLinea(l, reglas).length && !areasDeLinea(l, reglas.filter(x => x.id !== borrar.id)).length)
+        return <Confirmar titulo="Eliminar regla" sub={`${{ medio: 'Emisora / producto', programa: 'Programa', formato: 'Formato' }[borrar.campo]} contiene “${borrar.contiene}” → ${borrar.areas.join(', ')}`}
+          icono="basura" tono={sinRegla.length ? 'ambar' : 'pri'} textoAceptar="Eliminar regla" tonoAceptar={sinRegla.length ? 'ambar' : 'primario'}
+          aceptar={() => dispatch({ type: 'borrarRegla', id: borrar.id })} cerrar={() => setBorrar(null)}>
+          <p>Las tareas de todos los eventos se recalculan con las reglas que queden. Queda registrado en la auditoría.</p>
+          {sinRegla.length > 0 ? <p className="confirmar-nota ambar"><b>{sinRegla.length} {sinRegla.length === 1 ? 'línea quedará' : 'líneas quedarán'} sin área:</b> {sinRegla.map(l => `${l.formato.toLowerCase()} (${l.medio})`).join(', ')}. Nadie recibiría esas tareas.</p>
+            : <p className="confirmar-nota">Ninguna línea de las OP cargadas se queda sin área.</p>}
+        </Confirmar>
+      })()}
       {editR && <FormRegla inicial={editR} cerrar={() => setEditR(null)} guardar={r => dispatch({ type: 'guardarRegla', regla: r })} />}
     </>
   )

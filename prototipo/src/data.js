@@ -283,7 +283,7 @@ export const PLAZOS = {
   Comercial: { fn: ev => ev.inicio, texto: 'el día del evento' },
 }
 export const limiteDe = (ev, t) => ev.limites?.[t.id] || PLAZOS[t.area].fn(ev)
-export const responsableDe = (ev, t, usuarios) => usuarios.find(u => u.id === ev.responsables?.[t.id] && u.activo) || usuarios.find(u => u.area === t.area && u.activo)
+export const responsableDe = (ev, t, usuarios) => usuarios.find(u => u.id === ev.responsables?.[t.id] && u.activo && u.area === t.area) || usuarios.find(u => u.area === t.area && u.activo)
 // 'vencida' | 'pronto' (vence hoy o mañana) | null
 export function vencimiento(ev, t) {
   if (ev.hechas[t.id]) return null

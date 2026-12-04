@@ -153,6 +153,9 @@ export function reducer(s, a) {
     }
 
     case 'guardarUsuario': {
+      // Nunca dejar la plataforma sin administrador activo
+      const quedanAdmins = s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u).some(u => u.rol === 'admin' && u.activo)
+      if (!quedanAdmins) return s
       const existe = s.usuarios.some(u => u.id === a.usuario.id)
       const usuarios = existe ? s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u)
         : [...s.usuarios, { ...a.usuario, id: Math.max(...s.usuarios.map(u => u.id)) + 1 }]
