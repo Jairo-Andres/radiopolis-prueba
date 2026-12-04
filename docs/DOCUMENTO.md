@@ -105,10 +105,10 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 
 **Herramientas y por qué:**
 - **n8n** (ya existe): orquesta todo sin desplegar un servidor nuevo.
-- **Google Drive**: entrada de PDF (OP, cotización BTL, orden del cliente) y carpeta de evidencias por evento.
+- **Google Drive**: carpeta "OP entrantes" donde Pauta deja el PDF y carpeta `Evidencias` para las pruebas de las tareas.
 - **LLM con salida estructurada** (Google Gemini `gemini-3.5-flash-lite`, por ser parte del ecosistema Google y tener capa gratuita) desde un nodo HTTP de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
 - **Google Sheets**: los datos y la configuración, visibles y editables por personas no técnicas. Suficiente para decenas de eventos al mes (S4).
-- **Gmail o Google Chat**: avisos a cada área por el canal que ya usa.
+- **Gmail**: avisos a cada jefe de área y a Pauta (Google Chat se puede sumar con su nodo de n8n).
 - **Formulario web servido por n8n** (enlace *Reportar avance* en cada tarea): nota y evidencia desde el celular, sin cuentas nuevas. Se eligió sobre Google Forms porque cada enlace va firmado para una sola tarea y muestra qué entregar y qué prueba dejar.
 
 ### 2.1 Qué se lleva del prototipo y cómo
@@ -117,7 +117,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 |---|---|
 | Cargar OP con IA y revisión de Pauta | n8n extrae el PDF de la carpeta "OP entrantes"; si un campo sale con confianza baja o las sumas no cuadran, la OP queda en estado *Por revisar*: Pauta recibe un correo con los motivos y los pasos, la fila de `OP` se ve en rojo y aparece en "OP que esperan a Pauta" del `Tablero`. Pauta corrige `Borradores` y cambia el estado a *Aprobada*. Nada se publica solo (S6). |
 | Versiones y "qué cambió" | Si el número de OP ya existe, se guarda como nueva versión y n8n compara línea por línea; el aviso dice qué cambió. |
-| Reglas línea → área | Hoja `Reglas` (formato contiene → áreas), editable por el administrador. |
+| Reglas línea → área | Hoja `Reglas` (campo medio, programa o formato; texto que contiene; áreas), en orden de prioridad y editable por el administrador. |
 | Plantillas por tipo de evento | Pendiente (semana 2): hoja `Plantillas` (tipo, área, tarea). |
 | Catálogo de productos y ficha por línea | Hoja `Catalogo` (formato → qué se entrega, prueba al cierre) y columna *Detalle del cliente* en `Lineas`, que llenan Comercial o Pauta. |
 | Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Acuses`. |
@@ -139,8 +139,8 @@ flowchart LR
   D -- sí --> E{¿OP ya existe?}
   P --> E
   E -- no --> F[Crear OP y líneas]
-  E -- sí --> G[Nueva versión<br/>+ diff de líneas]
-  F --> H[Reglas + plantilla + catálogo<br/>→ tareas por área]
+  E -- sí --> G[Nueva versión<br/>+ diff de líneas<br/>idéntica → se ignora]
+  F --> H[Reglas + catálogo<br/>→ tareas por área]
   G --> H
   H --> I[Aviso al jefe de cada área<br/>qué cambió · qué entregar · sin $]
   I --> J[Botón 'Recibido'<br/>webhook valida jefe]
@@ -159,16 +159,18 @@ Los cinco flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
 **Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
-**Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área y si es jefe), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
+**Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área, si es jefe y si está activo), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
 
 **Hoja pensada para personas no técnicas:** cada pestaña tiene un color según quién la usa (azul OP; verde trabajo de las áreas: `Tareas`, `Acuses`, `Notas`; naranja datos con pesos: `Lineas`, `Borradores`; gris configuración del administrador). Los estados se colorean solos (tarea Hecha / En curso / Pendiente, fecha límite vencida en rojo, OP Publicada / Aprobada / Por revisar) y el `Tablero` trae una leyenda y una guía de pestañas.
 
 ### 2.3 Plan de 2 semanas
 
-- **Semana 1:** hojas y configuración (usuarios, reglas, catálogo, plantillas), flujo 1 con las OP de ejemplo y flujo 2. Prueba con Pauta y un área.
-- **Semana 2:** flujos 3 y 4, tablero y ajustes con todas las áreas en un evento real. Se mide cuánto tardan las áreas en confirmar y cuántas OP necesitaron revisión.
+Los cinco flujos ya están construidos y probados con datos ficticios; las dos semanas son para ponerlos en marcha con la gente:
 
-**Qué resuelve:** registro de quién recibió qué versión y cuándo, aviso inmediato con lo que cambió, qué entregar y qué prueba dejar por línea, documentos y plazos vigilados, y un tablero básico.
+- **Semana 1:** cargar usuarios reales, revisar reglas y catálogo con cada área, flujos 1, 2 y 5 con OP reales. Prueba con Pauta y un área.
+- **Semana 2:** flujos 3 y 4, plantillas por tipo de evento, tablero y ajustes con todas las áreas en un evento real. Se mide cuánto tardan las áreas en confirmar y cuántas OP necesitaron revisión.
+
+**Qué resuelve:** registro de quién recibió qué versión y cuándo, aviso inmediato con lo que cambió, qué entregar y qué prueba dejar por línea, plazos vigilados y un tablero básico.
 
 **Límites (y por qué no es la solución final):**
 - Sheets no es una base relacional: sin integridad entre evento, OP y líneas, y fácil de romper editando a mano.
@@ -179,7 +181,7 @@ Los cinco flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 - Un enlace de tarea reenviado lo puede usar otra persona: queda el nombre que escribe, no una identidad verificada.
 - La cotización BTL y la orden del cliente no entran al flujo, así que no se vigilan documentos faltantes.
 
-Sirve para **validar el proceso** (qué tareas genera cada línea, qué confirma cada área, qué pruebas se exigen) antes de invertir en la aplicación de la sección 3, que es lo que muestra el prototipo. Las hojas `Reglas`, `Plantillas` y `Catalogo` se migran tal cual a sus tablas.
+Sirve para **validar el proceso** (qué tareas genera cada línea, qué confirma cada área, qué pruebas se exigen) antes de invertir en la aplicación de la sección 3, que es lo que muestra el prototipo. Las hojas `Reglas` y `Catalogo` (y `Plantillas`, cuando exista) se migran tal cual a sus tablas.
 
 ---
 
@@ -518,7 +520,7 @@ Notas clave:
 - **`op_versiones` es inmutable:** un ajuste crea una fila nueva. El diff entre versiones se calcula comparando sus `op_lineas`.
 - **`acuses` apunta a una versión**, no a la OP: así se sabe si Técnica vio el ajuste del 8 de marzo o solo la versión original.
 - **Valores en pesos:** `tarifa` y `valor_neto` se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
-- **`reglas_area`** hace configurable el mapeo línea → área (hoy en código o en n8n), editable por un administrador sin desplegar.
+- **`reglas_area`** hace configurable el mapeo línea → área (en la propuesta rápida, la hoja `Reglas`), editable por un administrador sin desplegar.
 - **`auditoria`** se llena con triggers de PostgreSQL.
 - **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos: un hilo por evento y un canal **General** (`evento_id` nulo, donde publican Pauta y el administrador). Las `menciones` (@Área) notifican solo a esas áreas, `acuerdo` marca las decisiones que se muestran en el resumen del evento y `ref_tipo`/`ref_id` enlazan el mensaje a una OP o documento. `lecturas` guarda el último mensaje leído por usuario y hilo para calcular los no leídos.
 - **Plazos:** `tareas.fecha_limite` se calcula al crear la tarea con el plazo del área (Pauta 3 días antes del evento, Radio y Digital 1 día antes, BTL y Técnica el día del `montaje`) y se puede ajustar. Un job diario de n8n avisa por Google Chat de lo que vence mañana y de lo vencido.

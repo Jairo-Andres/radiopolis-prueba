@@ -7,7 +7,7 @@
 | Claude Code (modelo Claude Opus) | Lectura de los PDF de la prueba y de las OP, borrador del documento, diagramas Mermaid y código del prototipo |
 | _[completar: otras herramientas que uses]_ | |
 
-Las decisiones de alcance las tomé yo: prototipo en React + Vite y el flujo n8n de la propuesta rápida solo documentado, para dedicar el tiempo a la arquitectura y al prototipo.
+Las decisiones de alcance las tomé yo: prototipo en React + Vite y la propuesta rápida construida en n8n (cinco flujos probados con Drive, Sheets, Gmail y Gemini reales y datos ficticios).
 
 ## Correcciones y rechazos
 
@@ -24,3 +24,4 @@ Las decisiones de alcance las tomé yo: prototipo en React + Vite y el flujo n8n
 - Cifras de las OP del prototipo contra los PDF de ejemplo.
 - Que al ver como Técnica, Radio o Digital no aparezcan valores en pesos.
 - Que confirmar el recibido cambie el estado del área en el tablero.
+- En n8n: el ciclo completo con una OP subida a Drive (tareas, correos sin pesos, tablero), enlace de recibido válido y alterado, y que una tarea no se pueda marcar hecha sin evidencia.
