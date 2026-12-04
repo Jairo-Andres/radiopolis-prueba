@@ -1,4 +1,4 @@
-import { plantillaDe, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
+import { esJefe, plantillaDe, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { useState } from 'react'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
@@ -16,7 +16,8 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
         <div className="intro-num"><b>{porConfirmar}</b><span>OP por confirmar</span></div>
         <div className="intro-num"><b>{pendientes}</b><span>tareas pendientes</span></div>
         <div><b>Cómo usar esta vista</b>
-          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea antes de su fecha límite y asigna quién la hace; el evento pasa a “Lista” para tu área.</span></div>
+          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea antes de su fecha límite{esJefe(yo) ? ' y asigna quién la hace' : ''}; el evento pasa a “Lista” para tu área.</span>
+          {!esJefe(yo) && <span className="sub"><Icono n="candado" s={11} /> Quién hace cada tarea y su fecha límite los define el jefe de {area}.</span>}</div>
       </div>
       {visibles.map(ev => (
         <div key={ev.id} className="caja">
