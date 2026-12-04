@@ -5,7 +5,7 @@ Del OP (orden de pauta en PDF) al evento listo: un lugar único por evento, tare
 | Entregable | Dónde |
 |---|---|
 | Planificación, propuesta rápida y de largo plazo, diagramas (ER y arquitectura) | [docs/DOCUMENTO.md](docs/DOCUMENTO.md) |
-| Prototipo de frontend | [prototipo/](prototipo/) |
+| Prototipo de frontend | [prototipo/](prototipo/) · **en línea: https://radiopolis-prototipo.vercel.app** |
 | Propuesta rápida en n8n (flujos para importar) | [n8n/](n8n/) |
 | Bitácora de uso de IA | [BITACORA-IA.md](BITACORA-IA.md) |
 
