@@ -107,10 +107,10 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 
 | En el prototipo | En la propuesta rápida |
 |---|---|
-| Cargar OP con IA y revisión de Pauta | n8n extrae el PDF de la carpeta "OP entrantes"; si un campo sale con confianza baja o las sumas no cuadran, la OP queda en estado *Por revisar* y se avisa a Pauta. Nada se publica solo (S6). |
+| Cargar OP con IA y revisión de Pauta | n8n extrae el PDF de la carpeta "OP entrantes"; si un campo sale con confianza baja o las sumas no cuadran, la OP queda en estado *Por revisar*: Pauta recibe un correo con los motivos y los pasos, la fila de `OP` se ve en rojo y aparece en "OP que esperan a Pauta" del `Tablero`. Pauta corrige `Borradores` y cambia el estado a *Aprobada*. Nada se publica solo (S6). |
 | Versiones y "qué cambió" | Si el número de OP ya existe, se guarda como nueva versión y n8n compara línea por línea; el aviso dice qué cambió. |
 | Reglas línea → área | Hoja `Reglas` (formato contiene → áreas), editable por el administrador. |
-| Plantillas por tipo de evento | Hoja `Plantillas` (tipo, área, tarea). |
+| Plantillas por tipo de evento | Pendiente (semana 2): hoja `Plantillas` (tipo, área, tarea). |
 | Catálogo de productos y ficha por línea | Hoja `Catalogo` (formato → qué se entrega, prueba al cierre) y columna *Detalle del cliente* en `Lineas`, que llenan Comercial o Pauta. |
 | Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Acuses`. |
 | Marcar tareas, evidencias y notas | Enlace *Reportar avance* por tarea (firmado; el jefe lo reenvía a quien la hace): nota tipificada (lo que se hizo, cambio solicitado o aclaración), evidencia a la carpeta `Evidencias` y marcar hecha. Sin evidencia no se puede marcar hecha. Queda en `Tareas` y en el historial `Notas`. |
@@ -130,7 +130,7 @@ flowchart LR
   R --> P[Pauta corrige 'Borradores'<br/>y marca 'Aprobada' · flujo 5]
   D -- sí --> E{¿OP ya existe?}
   P --> E
-  E -- no --> F[Crear evento, OP y líneas]
+  E -- no --> F[Crear OP y líneas]
   E -- sí --> G[Nueva versión<br/>+ diff de líneas]
   F --> H[Reglas + plantilla + catálogo<br/>→ tareas por área]
   G --> H
@@ -152,6 +152,8 @@ Los cinco flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 **Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
 **Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área y si es jefe), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
+
+**Hoja pensada para personas no técnicas:** cada pestaña tiene un color según quién la usa (azul OP; verde trabajo de las áreas: `Tareas`, `Acuses`, `Notas`; naranja datos con pesos: `Lineas`, `Borradores`; gris configuración del administrador). Los estados se colorean solos (tarea Hecha / En curso / Pendiente, fecha límite vencida en rojo, OP Publicada / Aprobada / Por revisar) y el `Tablero` trae una leyenda y una guía de pestañas.
 
 ### 2.3 Plan de 2 semanas
 
@@ -211,6 +213,13 @@ flowchart TB
   N8N --> CHAT
   DB --> RT --> FE
 ```
+
+**Qué se aprendió de la propuesta rápida y entra al diseño:**
+- La IA se equivoca de formas previsibles (tomó el total con impuestos en vez del subtotal neto): la validación de sumas y el estado *borrador* no son opcionales, y cada corrección de Pauta se guarda para medir y mejorar el prompt.
+- Un PDF repetido no debe crear una versión: la versión se crea solo si cambia el contenido (huella de las líneas), no por subir el archivo.
+- La fecha del evento sale de la OP y define la fecha límite por defecto de las tareas.
+- Los enlaces firmados evitan pedir cuentas, pero no identifican a quien los usa: en la aplicación cada acción va con el usuario autenticado por Google.
+- Las reglas línea → área y el catálogo funcionaron como datos editables: se migran tal cual a sus tablas.
 
 **Decisiones:**
 - **React + Vite:** SPA sencilla para un uso interno, sin necesidad de SEO ni renderizado en servidor. Despliegue estático barato.
@@ -462,6 +471,6 @@ El administrador no ve valores (mínimo privilegio): gestiona la plataforma, no 
 
 ### 3.5 Plan de adopción
 
-1. Semanas 1–2: propuesta rápida en n8n, con pocas áreas piloto (Pauta, BTL, Técnica).
-2. Semanas 3–6: aplicación con eventos, OP versionadas, acuses y tablero; se migran los datos de Sheets.
+1. Semanas 1–2: propuesta rápida en n8n (ya construida y probada con datos ficticios), con pocas áreas piloto (Pauta, BTL, Técnica). Se mide cuánto tardan las áreas en confirmar y cuántas OP quedan *Por revisar*.
+2. Semanas 3–6: aplicación con eventos, OP versionadas, acuses y tablero; se migran los datos de Sheets y el código de extracción y validación de los nodos de n8n pasa a FastAPI con sus pruebas. n8n queda solo para avisos.
 3. Después: extracción de cotización BTL, checklists por área, reportes post-evento.
