@@ -8,7 +8,9 @@ function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
   const [u, setU] = useState(inicial)
   const set = (k, v) => setU({ ...u, [k]: v })
   // Al pasar a usuario de área, debe quedar con un área asignada
-  const setRol = rol => setU({ ...u, rol, area: rol === 'usuario' && !u.area ? AREAS[0] : u.area })
+  // Un solo selector: Administrador, Jefe de área o Miembro (guarda rol + jefe)
+  const tipo = u.rol === 'admin' ? 'admin' : esJefe(u) ? 'jefe' : 'miembro'
+  const setRol = v => setU({ ...u, rol: v === 'admin' ? 'admin' : 'usuario', jefe: v !== 'miembro', area: v !== 'admin' && !u.area ? AREAS[0] : u.area })
   const otrosAdmins = usuarios.filter(x => x.id !== u.id && x.rol === 'admin' && x.activo).length
   const ultimoAdmin = inicial.rol === 'admin' && inicial.activo && !otrosAdmins
   const soyYo = u.id === yoId
@@ -24,12 +26,11 @@ function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
         <label>Nombre<input value={u.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej.: Productor BTL 2" /></label>
         <label>Correo corporativo<input type="email" value={u.email} onChange={e => set('email', e.target.value)} placeholder="usuario@radiopolis.example" />{u.email && !correoOk && <span className="error-campo">Escribe un correo válido.</span>}</label>
         <div className="form-fila">
-          <label>Rol<select value={u.rol} onChange={e => setRol(e.target.value)}><option value="usuario">Usuario de área</option><option value="admin">Administrador</option></select></label>
+          <label>Rol<select value={tipo} onChange={e => setRol(e.target.value)}><option value="jefe">Jefe de área</option><option value="miembro">Miembro del área</option><option value="admin">Administrador</option></select></label>
           <label>Área<select value={u.area || ''} onChange={e => set('area', e.target.value || null)}>
             {u.rol === 'admin' && <option value="">Sin área</option>}{AREAS.map(a => <option key={a}>{a}</option>)}</select></label>
         </div>
-        {u.area && <label className="check"><input type="checkbox" checked={esJefe(u)} onChange={e => set('jefe', e.target.checked)} />
-          <span>Jefe de {u.area}<span className="sub">Asigna responsables y cambia fechas límite de las tareas de {u.area}. Si no es jefe, solo marca sus tareas.</span></span></label>}
+        <p className="sub">{tipo === 'admin' ? 'Administra usuarios, reglas y plantillas.' : tipo === 'jefe' ? `Jefe de ${u.area}: asigna quién hace cada tarea del área y cambia fechas límite.` : `Miembro de ${u.area}: confirma recibidos y marca sus tareas; no reasigna ni cambia fechas.`}</p>
         <label className="check"><input type="checkbox" checked={u.activo} onChange={e => set('activo', e.target.checked)} />Usuario activo (puede ingresar)</label>
         {problema && <p className="error-campo bloque"><Icono n="alerta" s={13} />{problema}</p>}
         <p className="sub">{u.area ? `Con el área ${u.area} ${AREAS_CON_VALORES.includes(u.area) ? 'verá' : 'no verá'} valores en pesos.` : 'Sin área: administra la plataforma pero no ve valores ni tiene tareas.'}</p>
@@ -120,13 +121,12 @@ export default function Admin({ estado, dispatch }) {
           <div className="caja-cab"><p className="sub">Quién entra a la plataforma, de qué área es y con qué rol. Desactivar no borra su historial.</p>
             <button className="btn primario" onClick={() => setEditU(VACIO_U)}><Icono n="mas" s={14} />Nuevo usuario</button></div>
           <div className="tabla"><table>
-            <thead><tr><th>Usuario</th><th>Área</th><th>Rol</th><th>En el área</th><th>Ve valores $</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Usuario</th><th>Área</th><th>Rol</th><th>Ve valores $</th><th>Estado</th><th></th></tr></thead>
             <tbody>{usuarios.map(u => (
               <tr key={u.id} className={u.activo ? '' : 'inactivo'}>
                 <td><span className="celda-area"><span className="avatar">{iniciales(u.area || 'AD')}</span><div>{u.nombre}<span className="sub">{u.email}</span></div></span></td>
                 <td>{u.area || <span className="sub">—</span>}</td>
-                <td>{u.rol === 'admin' ? <span className="badge proceso">Administrador</span> : 'Usuario'}</td>
-                <td>{!u.area ? <span className="sub">—</span> : esJefe(u) ? <span className="badge lista">Jefe</span> : <span className="badge na">Miembro</span>}</td>
+                <td>{u.rol === 'admin' ? <span className="badge proceso">Administrador</span> : esJefe(u) ? <span className="badge lista">Jefe de área</span> : <span className="badge na">Miembro</span>}</td>
                 <td>{AREAS_CON_VALORES.includes(u.area) ? <span className="badge lista">Sí</span> : <span className="badge na">No</span>}</td>
                 <td>{u.activo ? <span className="badge lista">Activo</span> : <span className="badge na">Inactivo</span>}</td>
                 <td className="num"><button className="btn chico" onClick={() => setEditU(u)}>Editar</button></td>

@@ -38,7 +38,7 @@ Al abrir la demo aparece el **ingreso simulado con Google**: eliges una de las c
 | Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital (jefes) | Confirmar recibido, marcar tareas, **asignar responsables y cambiar fechas límite** de su área, subir evidencias. No ven valores ni abren PDF con valores |
 | Auxiliar de Técnica, Community Manager | Técnica, Digital (miembros) | Confirmar recibido, marcar sus tareas y subir evidencias. **No** asignan responsables ni cambian fechas: eso lo hace el jefe |
 
-Quién es jefe de cada área se configura en **Administración → Usuarios** (casilla "Jefe de …"); la pestaña Áreas y permisos muestra el jefe de cada área. Pauta (jefe) también puede mover fechas de otras áreas, pero no asignar personas.
+Quién es jefe de cada área se configura en **Administración → Usuarios** (Rol: "Jefe de área" o "Miembro del área"); la pestaña Áreas y permisos muestra el jefe de cada área. Pauta (jefe) también puede mover fechas de otras áreas, pero no asignar personas.
 
 ## El panel cambia según quién entra
 
