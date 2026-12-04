@@ -1,9 +1,10 @@
 // Valida el clic en "Recibido": la firma del enlace y que el correo siga siendo el jefe activo del área.
 const crypto = require('crypto');
+const cfg = $('Configuración').first().json.cfg;
 const q = $('Clic en Recibido').first().json.query || {};
 const usuarios = $input.all().map(i => i.json);
 const si = v => String(v).trim().toUpperCase() === 'SI';
-const esperada = crypto.createHmac('sha256', $env.RADIOPOLIS_SECRETO)
+const esperada = crypto.createHmac('sha256', cfg.secreto)
   .update(`${q.op}|${q.v}|${q.area}|${q.correo}`).digest('hex').slice(0, 32);
 const jefe = usuarios.find(u => String(u.correo).toLowerCase() === String(q.correo || '').toLowerCase() && u.area === q.area);
 const pagina = (titulo, texto) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +

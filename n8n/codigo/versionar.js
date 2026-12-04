@@ -1,6 +1,7 @@
 // Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.
 // Devuelve un ítem por área con el correo para su jefe (sin valores en pesos).
 const crypto = require('crypto');
+const cfg = $('Configuración').first().json.cfg;
 const op = $('Validar extracción').first().json;
 const filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);
 const anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);
@@ -25,7 +26,7 @@ const areasDe = l => {
   return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];
 };
 const productoDe = l => catalogo.find(p => l.formato.toUpperCase().includes(String(p.contiene).toUpperCase()));
-const firmar = txt => crypto.createHmac('sha256', $env.RADIOPOLIS_SECRETO).update(txt).digest('hex').slice(0, 32);
+const firmar = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);
 
 const porArea = {};
 op.lineas.forEach((l, i) => {
@@ -42,7 +43,7 @@ for (const [area, tareas] of Object.entries(porArea)) {
   const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));
   if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, cambios, tareas } }); continue }
   const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);
-  const enlace = `${$env.RADIOPOLIS_URL_RECIBIDO}?op=${encodeURIComponent(op.numero)}&v=${version}` +
+  const enlace = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +
     `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;
   const lista = tareas.map(t => `<li><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}</li>`).join('');
   salida.push({ json: {

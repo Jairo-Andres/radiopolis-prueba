@@ -2,11 +2,11 @@
 // Si algo falla, la OP no se publica: queda "Por revisar" para Pauta.
 const UMBRAL = 0.8; // confianza mínima para publicar sin revisión
 const resp = $input.first().json;
-const uso = (resp.content || []).find(c => c.type === 'tool_use');
 const archivo = $('Armar pedido a la IA').first().json.archivo;
-if (!uso) return [{ json: { ok: false, archivo, numero: '', problemas: ['La IA no devolvió datos estructurados'] } }];
+let op;
+try { op = JSON.parse(resp.candidates[0].content.parts[0].text) } catch (e) { op = null }
+if (!op) return [{ json: { ok: false, archivo, numero: '', problemas: ['La IA no devolvió datos estructurados'] } }];
 
-const op = uso.input;
 const problemas = [];
 const suma = (op.lineas || []).reduce((s, l) => s + (Number(l.valor_neto) || 0), 0);
 if (!op.lineas?.length) problemas.push('No se encontraron líneas');

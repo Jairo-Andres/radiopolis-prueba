@@ -98,7 +98,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 **Herramientas y por qué:**
 - **n8n** (ya existe): orquesta todo sin desplegar un servidor nuevo.
 - **Google Drive**: entrada de PDF (OP, cotización BTL, orden del cliente) y carpeta de evidencias por evento.
-- **LLM con salida estructurada** desde un nodo de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
+- **LLM con salida estructurada** (Google Gemini `gemini-2.5-flash`, por ser parte del ecosistema Google y tener capa gratuita) desde un nodo HTTP de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
 - **Google Sheets**: los datos y la configuración, visibles y editables por personas no técnicas. Suficiente para decenas de eventos al mes (S4).
 - **Gmail o Google Chat**: avisos a cada área por el canal que ya usa.
 - **Google Forms**: subir evidencia y dejar notas desde el celular, con la cuenta corporativa (identifica a quien responde).
@@ -147,6 +147,8 @@ flowchart LR
 | 4. Revisión diaria | Cron 7:00 a. m. | Plazos vencidos, áreas sin confirmar y documentos faltantes → recordatorios. |
 
 Los flujos 1 y 2 están en `n8n/` listos para importar (ver `n8n/README.md`); los 3 y 4 quedan descritos.
+
+**Probado en n8n Cloud con Drive, Sheets y Gmail reales (datos ficticios):** al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. La respuesta de la IA se simuló con el JSON esperado porque la clave de Gemini de la prueba no tenía permiso; falta repetir la prueba con una clave válida.
 
 **Hojas de Google Sheets:** `Eventos`, `OP`, `Versiones`, `Lineas` (con detalle del cliente), `Tareas` (área, responsable, fecha límite, estado), `Acuses`, `Evidencias`, `Notas`, `Usuarios` (área y si es jefe), `Reglas`, `Plantillas`, `Catalogo`, `Tablero`. Archivo aparte `Valores` con los pesos.
 

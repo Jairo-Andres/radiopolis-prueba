@@ -22,7 +22,7 @@ const esquema = {
         required: ['medio', 'programa', 'formato', 'cantidad', 'valor_neto'],
         properties: {
           medio: { type: 'string' }, programa: { type: 'string' }, formato: { type: 'string' },
-          duracion: { type: ['number', 'null'] }, cantidad: { type: 'number' },
+          duracion: { type: 'number', nullable: true }, cantidad: { type: 'number' },
           tarifa: { type: 'number' }, valor_neto: { type: 'number' },
         },
       },
@@ -38,15 +38,16 @@ const esquema = {
   },
 };
 
+const cfg = $('Configuración').first().json.cfg;
+const prompt = `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +
+  `Si un número o texto no se lee con claridad, inclúyelo en "dudas" con tu confianza (0 a 1).
+
+Archivo: ${archivo}
+
+${texto}`;
+// Gemini con salida JSON obligada por esquema
 const body = {
-  model: $env.RADIOPOLIS_MODELO || 'claude-sonnet-5-5',
-  max_tokens: 4000,
-  tools: [{ name: 'registrar_op', description: 'Registra los datos de una orden de pauta', input_schema: esquema }],
-  tool_choice: { type: 'tool', name: 'registrar_op' },
-  messages: [{
-    role: 'user',
-    content: `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +
-      `Si un número o texto no se lee con claridad, inclúyelo en "dudas" con tu confianza (0 a 1).\n\nArchivo: ${archivo}\n\n${texto}`,
-  }],
+  contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  generationConfig: { responseMimeType: 'application/json', responseSchema: esquema, temperature: 0 },
 };
-return [{ json: { body, archivo } }];
+return [{ json: { body, archivo, url: `https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelo}:generateContent` } }];

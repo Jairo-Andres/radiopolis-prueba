@@ -61,22 +61,22 @@ n = [
         "pollTimes": {"item": [{"mode": "everyMinute"}]}, "triggerOn": "specificFolder",
         "folderToWatch": {"__rl": True, "mode": "id", "value": "REEMPLAZAR_ID_CARPETA_OP_ENTRANTES"},
         "event": "fileCreated", "options": {}}, CRED_DRIVE),
+    codigo("cf", "Configuración", [110, 160], "configuracion.js"),
     node("d1", "Descargar PDF", "n8n-nodes-base.googleDrive", 3, [220, 0], {
         "operation": "download", "fileId": {"__rl": True, "mode": "id", "value": "={{ $json.id }}"}, "options": {}}, CRED_DRIVE),
     node("x1", "Extraer texto", "n8n-nodes-base.extractFromFile", 1, [440, 0], {"operation": "pdf", "options": {}}),
     codigo("p1", "Armar pedido a la IA", [660, 0], "pedido_ia.js"),
     node("h1", "IA: PDF a JSON", "n8n-nodes-base.httpRequest", 4.2, [880, 0], {
-        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "method": "POST", "url": "={{ $json.url }}",
         "authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth",
-        "sendHeaders": True, "headerParameters": {"parameters": [{"name": "anthropic-version", "value": "2023-06-01"}]},
         "sendBody": True, "specifyBody": "json", "jsonBody": "={{ JSON.stringify($json.body) }}", "options": {"timeout": 120000}},
-        {"httpHeaderAuth": {"id": "", "name": "Anthropic API (x-api-key)"}}),
+        {"httpHeaderAuth": {"id": "", "name": "Gemini API (x-goog-api-key)"}}),
     codigo("v1", "Validar extracción", [1100, 0], "validar.js"),
     si("i1", "¿Cuadra y sin dudas?", [1320, 0], "={{ $json.ok }}"),
     # rama: por revisar
     codigo("r1", "Fila Por revisar", [1540, 220], "por_revisar.js"),
     agregar("r2", "Guardar OP por revisar", [1760, 220], "OP"),
-    correo("r3", "Avisar a Pauta", [1980, 220], "={{ $env.RADIOPOLIS_CORREO_PAUTA }}",
+    correo("r3", "Avisar a Pauta", [1980, 220], "={{ $('Configuración').first().json.cfg.correoPauta }}",
            "=Revisar {{ $('Validar extracción').first().json.numero }} antes de publicar",
            "={{ $('Fila Por revisar').first().json.mensaje }}", "text"),
     # rama: publicar
@@ -91,11 +91,11 @@ n = [
     agregar("g2", "Guardar tareas", [3300, -260], "Tareas"),
     si("i3", "¿El área tiene jefe?", [3080, 0], "={{ !!$json.correo }}"),
     correo("m1", "Aviso al jefe de cada área", [3300, -20], "={{ $json.correo }}", "={{ $json.asunto }}", "={{ $json.mensaje }}"),
-    correo("m2", "Avisar a Pauta: área sin jefe", [3300, 160], "={{ $env.RADIOPOLIS_CORREO_PAUTA }}",
+    correo("m2", "Avisar a Pauta: área sin jefe", [3300, 160], "={{ $('Configuración').first().json.cfg.correoPauta }}",
            "={{ $json.area }} no tiene jefe activo", "=La OP {{ $json.numero }} (v{{ $json.version }}) le asigna tareas a {{ $json.area }}, pero el área no tiene jefe activo en la hoja Usuarios. Nadie recibió el aviso.", "text"),
 ]
 c = conecta([
-    ("PDF nuevo en OP entrantes", "Descargar PDF"), ("Descargar PDF", "Extraer texto"),
+    ("PDF nuevo en OP entrantes", "Configuración"), ("Configuración", "Descargar PDF"), ("Descargar PDF", "Extraer texto"),
     ("Extraer texto", "Armar pedido a la IA"), ("Armar pedido a la IA", "IA: PDF a JSON"),
     ("IA: PDF a JSON", "Validar extracción"), ("Validar extracción", "¿Cuadra y sin dudas?"),
     ("¿Cuadra y sin dudas?", "Leer líneas anteriores", 0), ("¿Cuadra y sin dudas?", "Fila Por revisar", 1),
@@ -115,7 +115,8 @@ n2 = [
     node("w1", "Clic en Recibido", "n8n-nodes-base.webhook", 2, [0, 0],
          {"httpMethod": "GET", "path": "radiopolis-recibido", "responseMode": "responseNode", "options": {}},
          extra={"webhookId": "radiopolis-recibido"}),
-    leer("u1", "Leer usuarios", [220, 0], "Usuarios"),
+    codigo("cf2", "Configuración", [180, 160], "configuracion.js"),
+    leer("u1", "Leer usuarios", [400, 0], "Usuarios"),
     codigo("k1", "Validar jefe y firma", [440, 0], "validar_recibido.js"),
     si("i2", "¿Es válido?", [660, 0], "={{ $json.valido }}"),
     agregar("a1", "Guardar acuse", [880, -100], "Acuses"),
@@ -126,7 +127,7 @@ n2 = [
         "respondWith": "text", "responseBody": "={{ $json.html }}",
         "options": {"responseCode": 403, "responseHeaders": {"entries": [{"name": "Content-Type", "value": "text/html; charset=utf-8"}]}}}),
 ]
-c2 = conecta([("Clic en Recibido", "Leer usuarios"), ("Leer usuarios", "Validar jefe y firma"),
+c2 = conecta([("Clic en Recibido", "Configuración"), ("Configuración", "Leer usuarios"), ("Leer usuarios", "Validar jefe y firma"),
               ("Validar jefe y firma", "¿Es válido?"), ("¿Es válido?", "Guardar acuse", 0),
               ("¿Es válido?", "Responder: no válido", 1), ("Guardar acuse", "Responder: registrado")])
 flujo2 = {"name": "Radiopolis · 2 Confirmar recibido", "nodes": n2, "connections": c2, "active": False,

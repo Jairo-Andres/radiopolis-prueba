@@ -10,7 +10,7 @@ Dos flujos listos para importar en n8n que implementan la propuesta rápida del 
 
 Los JSON se generan con `python scripts/generar_n8n.py n8n` a partir de `codigo/`; si cambias un `.js`, vuelve a generarlos.
 
-> **Estado:** el código de los nodos se probó con Node simulando n8n y las OP de ejemplo (versión, cambios, tareas por área, correos sin pesos, firma válida, alterada y jefe reemplazado). **Los flujos completos no se han ejecutado en una instancia real de n8n**: al importarlos hay que conectar credenciales y revisar cada nodo.
+> **Estado (probado en n8n Cloud, datos ficticios):** el flujo 1 se ejecutó con Drive, Sheets y Gmail reales: 11 tareas en 5 áreas y 5 correos a los jefes, sin pesos. El flujo 2 registró el acuse con un enlace válido (200) y rechazó uno alterado (403). La respuesta de Gemini se simuló (*pin data*) porque la clave usada devolvió 403; falta repetir con una clave de AI Studio válida.
 
 ## Instalación
 
@@ -30,19 +30,20 @@ Los JSON se generan con `python scripts/generar_n8n.py n8n` a partir de `codigo/
 
 2. **Carpeta de Drive** "OP entrantes" donde Pauta deja los PDF.
 
-3. **Credenciales en n8n:** Google Drive, Google Sheets y Gmail (OAuth con una cuenta de servicio o de Pauta), y una credencial *Header Auth* con `x-api-key` = la clave de la API de Anthropic (u otro proveedor si se adapta el nodo HTTP).
+3. **Credenciales en n8n:** Google Drive, Google Sheets y Gmail (OAuth), y una credencial *Header Auth* con nombre `x-goog-api-key` y valor = clave de Google AI Studio (aistudio.google.com/apikey).
 
-4. **Variables de entorno de n8n:**
+4. **Nodo `Configuración`** (primer nodo Code del flujo 1). n8n Cloud no permite `$env`, así que los valores van ahí:
 
-   | Variable | Para qué |
+   | Campo | Para qué |
    |---|---|
-   | `RADIOPOLIS_SECRETO` | Firma los enlaces de recibido (texto largo aleatorio). |
-   | `RADIOPOLIS_URL_RECIBIDO` | URL de producción del webhook del flujo 2. |
-   | `RADIOPOLIS_CORREO_PAUTA` | A quién avisar cuando una OP queda por revisar o un área no tiene jefe. |
-   | `RADIOPOLIS_MODELO` | Opcional; modelo de IA (por defecto `claude-sonnet-5-5`). |
-   | `NODE_FUNCTION_ALLOW_BUILTIN=crypto` | Permite usar `crypto` en los nodos Code para la firma. |
+   | `secreto` | Firma los enlaces de recibido (texto largo aleatorio; el mismo en el flujo 2). |
+   | `urlRecibido` | URL de producción del webhook del flujo 2 (`…/webhook/radiopolis-recibido`). |
+   | `correoPauta` | A quién avisar cuando una OP queda por revisar o un área no tiene jefe. |
+   | `modelo` | Modelo de Gemini (por defecto `gemini-2.5-flash`). |
 
-5. Importar los dos JSON (*Workflows → Import from file*), reemplazar `REEMPLAZAR_ID_DE_LA_HOJA` y `REEMPLAZAR_ID_CARPETA_OP_ENTRANTES`, asignar credenciales y activar.
+   En n8n propio también hay que permitir `crypto` en los nodos Code (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`).
+
+5. Importar los dos JSON (*Workflows → Import from file*), reemplazar `REEMPLAZAR_ID_DE_LA_HOJA` y `REEMPLAZAR_ID_CARPETA_OP_ENTRANTES`, asignar credenciales y **publicar** ambos. Revisar que el webhook del flujo 2 conserve la ruta `radiopolis-recibido` (al importar, n8n puede cambiarla por un ID aleatorio y los enlaces darían 404).
 
 ## Reglas que aplica (las mismas del prototipo)
 
