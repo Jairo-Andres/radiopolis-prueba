@@ -38,10 +38,18 @@ function Cuerpo({ p, f, editar }) {
     </dl>)
 }
 
+const TIPOS_NOTA = { hecho: 'Lo que se hizo', cambio: 'Cambio solicitado', aclaracion: 'Aclaración' }
+const PISTAS_NOTA = {
+  hecho: 'Describe con detalle lo que se hizo: qué, cuándo, quién, cantidades, novedades…',
+  cambio: 'Qué cambió, quién lo pidió (cliente, agencia, Comercial) y desde cuándo aplica…',
+  aclaracion: 'Una duda o precisión sobre la tarea: ubicación, horario, material, contacto…',
+}
+
 // Debajo de cada tarea: una sola línea con qué entregar, evidencias y aclaraciones; se despliega al hacer clic.
 export function ExtrasTarea({ ev, t, yo, usuarios, dispatch }) {
   const [abierto, setAbierto] = useState(false)
   const [nota, setNota] = useState('')
+  const [tipoNota, setTipoNota] = useState('hecho')
   const [subir, setSubir] = useState(null)
   const [ver, setVer] = useState(null)
   const p = t.l ? productoDe(t.l) : null
@@ -50,7 +58,7 @@ export function ExtrasTarea({ ev, t, yo, usuarios, dispatch }) {
   const f = t.linea ? ev.fichas?.[t.linea] : null
   const puedeSubir = !!t.linea && !ev.cerrado && puedeMarcar(ev, t, yo, usuarios)
   const puedeNota = yo.rol === 'admin' || yo.area === t.area || PUEDEN_FICHA.includes(yo.area)
-  const enviar = () => { if (!nota.trim()) return; dispatch({ type: 'notaTarea', eventoId: ev.id, tarea: t, texto: nota.trim() }); setNota('') }
+  const enviar = () => { if (!nota.trim()) return; dispatch({ type: 'notaTarea', eventoId: ev.id, tarea: t, texto: nota.trim(), tipo: tipoNota }); setNota('') }
 
   return (
     <div className={`extras-tarea ${abierto ? 'abierto' : ''}`}>
@@ -58,7 +66,8 @@ export function ExtrasTarea({ ev, t, yo, usuarios, dispatch }) {
         <Icono n={abierto ? 'arriba' : 'abajo'} s={11} />
         {p ? <span className="extras-entrega"><b>Entregar:</b> {p.nombre.toLowerCase()}{f ? ' · con detalle del cliente' : ''}</span> : <span className="extras-entrega"><b>Detalle</b></span>}
         {t.linea && <span className={`chip-mini ${evid.length ? 'ok' : ''}`}><Icono n="subir" s={11} />{evid.length ? `${evid.length} evidencia${evid.length > 1 ? 's' : ''}` : 'Sin evidencia'}</span>}
-        <span className={`chip-mini ${notas.length ? 'info' : ''}`}><Icono n="chat" s={11} />{notas.length ? `${notas.length} aclaraci${notas.length > 1 ? 'ones' : 'ón'}` : 'Aclaraciones'}</span>
+        <span className={`chip-mini ${notas.length ? 'info' : ''}`}><Icono n="chat" s={11} />{notas.length ? `${notas.length} nota${notas.length > 1 ? 's' : ''}` : 'Notas'}</span>
+        {notas.length > 0 && <span className="extras-ultima">“{notas.at(-1).texto}”</span>}
       </button>
       {abierto && <div className="extras-panel">
         {t.linea && <>
@@ -79,12 +88,18 @@ export function ExtrasTarea({ ev, t, yo, usuarios, dispatch }) {
           </div>
         </>}
         <div className="extras-bloque">
-          <span className="extras-titulo">Aclaraciones</span>
-          {notas.length ? <ul className="extras-notas">{notas.map(n => <li key={n.id}><p>{n.texto}</p><span className="sub">{n.por} · {n.area} · {fecha(n.en.slice(0, 10))} {n.en.slice(11)}</span></li>)}</ul>
-            : <span className="sub">Sin aclaraciones. Úsalas para dejar por escrito un cambio o una duda sobre esta tarea.</span>}
+          <span className="extras-titulo">Notas de la tarea</span>
+          {notas.length ? <ul className="extras-notas">{notas.map(n => <li key={n.id} className={`nota-${n.tipo || 'aclaracion'}`}>
+              <span className="nota-tipo">{TIPOS_NOTA[n.tipo || 'aclaracion']}</span><p>{n.texto}</p>
+              <span className="sub">{n.por} · {n.area} · {fecha(n.en.slice(0, 10))} {n.en.slice(11)}</span></li>)}</ul>
+            : <span className="sub">Sin notas. Deja por escrito lo que se hizo, un cambio que pidió el cliente o una duda.</span>}
           {puedeNota && <div className="extras-nueva">
-            <input value={nota} onChange={e => setNota(e.target.value)} onKeyDown={e => e.key === 'Enter' && enviar()} placeholder="Ej.: el cliente pidió cambiar el copy; el stand va al lado izquierdo…" />
-            <button className="btn chico primario" disabled={!nota.trim()} onClick={enviar}>Agregar</button></div>}
+            <div className="chips-sel">{Object.entries(TIPOS_NOTA).map(([k, v]) => <button key={k} className={tipoNota === k ? 'on' : ''} onClick={() => setTipoNota(k)}>{v}</button>)}</div>
+            <textarea rows="3" value={nota} onChange={e => setNota(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && enviar()}
+              placeholder={PISTAS_NOTA[tipoNota]} />
+            <div className="extras-nueva-pie"><span className="sub">{nota.length} caracteres · Ctrl + Enter para guardar</span>
+              <button className="btn chico primario" disabled={!nota.trim()} onClick={enviar}>Guardar nota</button></div>
+          </div>}
         </div>
       </div>}
       {subir && <SubirEvidencia linea={{ l: t.l, op: { numero: t.op } }} archivo={subir} cerrar={() => setSubir(null)}

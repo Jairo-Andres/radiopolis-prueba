@@ -956,3 +956,17 @@ tr.dudosa td { background: var(--amb-bg); }
 .extras-nueva { display: flex; gap: 6px; }
 .extras-nueva input { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: var(--bg); color: inherit; }
 @media (max-width: 640px) { .extras-tarea { margin-left: 0; } }
+
+/* Cada tarea como bloque separado, con su resumen pegado */
+.grupo-tareas .fila-tarea, .tarea-info .fila-tarea, .tarea.plantilla .fila-tarea { padding: 6px 0 8px; border-top: 1px solid var(--line); row-gap: 0; }
+.grupo-tareas .fila-tarea:first-of-type, .tarea-info .fila-tarea:first-of-type { border-top: 0; }
+.extras-tarea { margin: 0 0 0 34px; }
+.extras-resumen { padding: 0; }
+.extras-ultima { color: var(--tx3); font-style: italic; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extras-notas p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nota-tipo { display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--pri); }
+.extras-notas li.nota-hecho { border-left-color: var(--ok); } .nota-hecho .nota-tipo { color: var(--ok); }
+.extras-notas li.nota-cambio { border-left-color: var(--amb); } .nota-cambio .nota-tipo { color: var(--amb); }
+.extras-nueva { flex-direction: column; align-items: stretch; }
+.extras-nueva textarea { width: 100%; box-sizing: border-box; min-height: 70px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; background: var(--bg); color: inherit; }
+.extras-nueva-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
