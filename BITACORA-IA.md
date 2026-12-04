@@ -25,6 +25,32 @@ Las decisiones de alcance las tomé yo: prototipo en React + Vite y la propuesta
 12. **Claridad de la interfaz.** Pedí ver los documentos en el portal (no solo botones), descripciones de eventos y OP, PDF ficticios con el mismo formato de los de ejemplo, conversaciones en la barra lateral (general y por evento), un diseño más claro para los cambios entre versiones y versión para celular.
 13. **Hoja de la propuesta rápida poco clara.** La hoja de Google Sheets se veía plana; pedí colores por tipo de pestaña, estados con color y una guía en el Tablero para que las áreas la entiendan sin capacitación.
 
+### Errores técnicos encontrados al probar con servicios reales
+
+La IA generó los flujos de n8n, pero varios fallaron al conectarlos con Google y Gemini. Cada uno se diagnosticó con el dato de la ejecución, no adivinando:
+
+| Síntoma | Causa | Corrección |
+|---|---|---|
+| El botón de recibido daba 404 | Al importar, n8n reemplazó la ruta del webhook por un ID aleatorio | Ruta fija (`radiopolis-recibido`) y `webhookId` definido en el generador |
+| Gemini respondía 403 | La credencial enviaba la clave en `X-API-Key`; Gemini espera `x-goog-api-key` | Credencial *Header Auth* con el nombre correcto |
+| Gemini respondía 404 | El modelo propuesto (`gemini-2.5-flash`) ya no está disponible para cuentas nuevas | Modelo configurable en un solo nodo; se usa `gemini-3.5-flash-lite` |
+| Fórmulas del Tablero en `#ERROR!` | La hoja está en configuración regional española: separador `;`, no `,` | Fórmulas reescritas con `;` y `CHOOSECOLS` en vez de matrices `{a,b}` |
+| La OP aprobada sumaba 0 | La hoja devuelve "$ 2.340.000" con formato de moneda y el código esperaba un número | Parser que limpia símbolos y separadores de miles antes de sumar |
+| Error de sintaxis en un nodo | Al generar el JSON desde Python, un `
+` del código JavaScript se escribió como salto de línea real | Escape corregido en el generador y prueba del nodo por separado |
+| La pestaña `OP` quedaba vacía aunque todo funcionaba | Faltaba el paso que registra la OP publicada | Nodo que agrega la fila con estado *Publicada* |
+
+## Decisiones técnicas y por qué
+
+- **Salida estructurada en vez de texto libre.** Gemini responde con `responseSchema` (JSON con tipos fijos) y una lista de dudas con confianza de 0 a 1. Sin esquema, cada respuesta habría que interpretarla y cualquier cambio de redacción rompería el flujo.
+- **La IA no decide: se valida.** Antes de publicar se comprueba que la suma de las líneas dé el subtotal neto, que haya evento y que ninguna duda tenga confianza menor a 0,8. El caso del total con impuestos (punto 5) mostró que el modelo puede devolver un JSON válido con un dato equivocado.
+- **Idempotencia.** Se calcula una huella con medio, programa, formato, duración, cantidad y valor de cada línea, ordenadas; si coincide con la última versión, el PDF se ignora. Así reprocesar un archivo no genera versiones ni correos falsos.
+- **Enlaces firmados con HMAC-SHA256.** El recibido y el avance de tareas usan enlaces sin inicio de sesión, firmados con un secreto (`op|versión|área|correo` y `tarea|id`). Un enlace alterado responde 403, y si el jefe cambia en `Usuarios` el enlace del anterior deja de valer. Su límite (un enlace reenviado lo usa otra persona) está documentado y se resuelve en la versión de largo plazo con Google SSO.
+- **Validación en el servidor, no solo en el formulario.** Marcar una tarea hecha sin evidencia se rechaza en n8n (400), aunque alguien arme la petición a mano.
+- **Mínimo privilegio con los pesos.** Los correos a las áreas no llevan valores ni el PDF original; en el largo plazo los oculta la base de datos con Row Level Security, no la interfaz.
+- **Código versionable.** El código de cada nodo vive en archivos `.js` en `n8n/codigo/` y un script de Python arma los JSON de los flujos. Los secretos e IDs reales van en `n8n/local/`, fuera de git.
+- **Versiones inmutables.** Una OP ajustada nunca sobrescribe la anterior: el acuse apunta a una versión, así se puede demostrar qué vio cada área y cuándo.
+
 ## Qué verifiqué a mano
 
 - Cifras de las OP del prototipo contra los PDF de ejemplo.
