@@ -1,7 +1,8 @@
 import { diasHasta, diffLineas, estadoArea, fecha, opsDeArea, tareasDeEvento } from './data.js'
 import { Cuenta, Estado, Icono } from './ui.jsx'
+import { MetaTarea } from './Plazos.jsx'
 
-export default function MisTareas({ yo, eventos, dispatch, verDoc, abrirEvento }) {
+export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abrirEvento }) {
   const area = yo.area
   const visibles = eventos.filter(ev => estadoArea(ev, area).estado !== 'na').sort((a, b) => a.inicio.localeCompare(b.inicio))
   const porConfirmar = visibles.flatMap(ev => opsDeArea(ev, area).filter(op => ev.acuses[area]?.[op.numero] !== op.versiones.at(-1).v)).length
@@ -13,7 +14,7 @@ export default function MisTareas({ yo, eventos, dispatch, verDoc, abrirEvento }
         <div className="intro-num"><b>{porConfirmar}</b><span>OP por confirmar</span></div>
         <div className="intro-num"><b>{pendientes}</b><span>tareas pendientes</span></div>
         <div><b>Cómo usar esta vista</b>
-          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea cuando esté hecha; el evento pasa a “Lista” para tu área.</span></div>
+          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea antes de su fecha límite y asigna quién la hace; el evento pasa a “Lista” para tu área.</span></div>
       </div>
       {visibles.map(ev => (
         <div key={ev.id} className="caja">
@@ -37,10 +38,13 @@ export default function MisTareas({ yo, eventos, dispatch, verDoc, abrirEvento }
                   {mias.length > 0 && <>
                     <span className="etiqueta">Te toca {estado !== 'lista' && '(confirma primero el recibido)'}</span>
                     {mias.map(t => (
-                      <label key={t.id} className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
-                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
-                        <span className="cap">{t.desc.toLowerCase()}</span>
-                      </label>))}
+                      <div key={t.id} className="fila-tarea">
+                        <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
+                          <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                          <span className="cap">{t.desc.toLowerCase()}</span>
+                        </label>
+                        <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
+                      </div>))}
                   </>}
                 </div>
                 <div className="tarea-acciones">

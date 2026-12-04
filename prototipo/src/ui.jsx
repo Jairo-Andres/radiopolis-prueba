@@ -25,6 +25,7 @@ const PATHS = {
   arriba: 'M18 15l-6-6-6 6',
   abajo: 'M6 9l6 6 6-6',
   menu: 'M3 6h18M3 12h18M3 18h18',
+  grafico: 'M3 3v18h18M8 17V11M13 17V7M18 17v-4',
   cerrar: 'M18 6L6 18M6 6l12 12',
   externo: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3',
   enviar: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',

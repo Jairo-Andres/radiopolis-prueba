@@ -14,14 +14,15 @@ export const estadoInicial = {
 }
 
 // La demo se guarda en el navegador para que un recargo no borre lo hecho
-const CLAVE = 'radiopolis-demo-v1'
+const CLAVE = 'radiopolis-demo-v2'
 export function cargarEstado() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE))
     if (!g?.eventos) return estadoInicial
     // Los PDF adjuntados (blob:) no sobreviven a un recargo
     return { ...estadoInicial, ...g, ultimoEvento: undefined,
-      eventos: g.eventos.map(e => ({ ...e, documentos: e.documentos.map(d => d.pdf?.startsWith('blob:') ? { ...d, pdf: null } : d) })) }
+      eventos: g.eventos.map(e => ({ ...e, documentos: e.documentos.map(d => d.pdf?.startsWith('blob:') ? { ...d, pdf: null } : d),
+        evidencias: Object.fromEntries(Object.entries(e.evidencias || {}).map(([k, xs]) => [k, xs.map(x => x.url?.startsWith('blob:') ? { ...x, url: null } : x)])) })) }
   } catch { return estadoInicial }
 }
 export function guardarEstado(s) { try { localStorage.setItem(CLAVE, JSON.stringify(s)) } catch { /* sin espacio o modo privado */ } }
@@ -45,14 +46,15 @@ export function reducer(s, a) {
       return { ...s, usuarioId: a.id }
 
     case 'acusar': {
-      const n = editarEvento(s, a.eventoId, e => ({ ...e, acuses: { ...e.acuses, [yo.area]: { ...e.acuses[yo.area], [a.op]: a.v } } }))
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, acuses: { ...e.acuses, [yo.area]: { ...e.acuses[yo.area], [a.op]: a.v } },
+        acuseFechas: { ...e.acuseFechas, [yo.area]: { ...e.acuseFechas?.[yo.area], [a.op]: ahora() } } }))
       return conAuditoria(n, yo.nombre, 'Confirmó recibido', `${a.op} v${a.v} · ${ev.nombre}`)
     }
 
     case 'tarea': {
       const n = editarEvento(s, a.eventoId, e => {
         const hechas = { ...e.hechas }
-        if (hechas[a.tarea.id]) delete hechas[a.tarea.id]; else hechas[a.tarea.id] = 1
+        if (hechas[a.tarea.id]) delete hechas[a.tarea.id]; else hechas[a.tarea.id] = { por: yo.nombre, en: ahora() }
         return { ...e, hechas }
       })
       return conAuditoria(n, yo.nombre, ev.hechas[a.tarea.id] ? 'Reabrió tarea' : 'Completó tarea', `${a.tarea.desc.toLowerCase()} · ${ev.nombre}`)
@@ -61,6 +63,7 @@ export function reducer(s, a) {
     case 'crearEvento': {
       const id = Math.max(...s.eventos.map(e => e.id)) + 1
       const nuevo = { id, ...a.datos, responsable: yo.nombre, ops: [], documentos: [], hechas: {}, comentarios: [],
+        acuseFechas: {}, limites: {}, responsables: {}, ejecutado: {}, evidencias: {},
         acuses: Object.fromEntries(['Comercial', 'Pauta', 'BTL', 'Técnica', 'Radio', 'Digital'].map(x => [x, {}])) }
       return { ...conAuditoria({ ...s, eventos: [...s.eventos, nuevo] }, yo.nombre, 'Creó evento', a.datos.nombre), ultimoEvento: id }
     }
@@ -86,6 +89,36 @@ export function reducer(s, a) {
       const accion = a.texto.replace('Confirmó una versión vieja de', 'revisar el cambio de').replace('No ha confirmado', 'confirmar el recibido de')
       const n = notificar(s, [a.area], a.eventoId, `${yo.nombre} te recuerda ${accion} en ${ev.nombre}.`, 'recordatorio')
       return conAuditoria(n, yo.nombre, 'Envió recordatorio', `${a.area} · ${ev.nombre}`)
+    }
+
+    case 'plazo': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, limites: { ...e.limites, [a.tarea.id]: a.limite } }))
+      return conAuditoria(n, yo.nombre, 'Cambió fecha límite', `${a.tarea.desc.toLowerCase().slice(0, 50)} → ${a.limite} · ${ev.nombre}`)
+    }
+
+    case 'asignar': {
+      const u = s.usuarios.find(x => x.id === a.usuarioId)
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, responsables: { ...e.responsables, [a.tarea.id]: a.usuarioId } }))
+      return conAuditoria(n, yo.nombre, 'Asignó responsable', `${u.nombre}: ${a.tarea.desc.toLowerCase().slice(0, 50)} · ${ev.nombre}`)
+    }
+
+    case 'ejecutado': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, ejecutado: { ...e.ejecutado, [a.key]: a.cant } }))
+      return conAuditoria(n, yo.nombre, 'Registró ejecución', `${a.key}: ${a.cant} de ${a.total} · ${ev.nombre}`)
+    }
+
+    case 'evidencia': {
+      const x = { id: `x${Date.now()}`, autor: yo.nombre, area: yo.area || 'Administración', fecha: ahora(), ...a.evidencia }
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, evidencias: { ...e.evidencias, [a.key]: [...(e.evidencias?.[a.key] || []), x] } }))
+      const n2 = notificar(n, ['Comercial', 'Pauta'].filter(z => z !== yo.area), ev.id, `${yo.nombre} subió una evidencia en ${ev.nombre}: “${x.nombre}”.`, 'info')
+      return conAuditoria(n2, yo.nombre, 'Subió evidencia', `${x.nombre} · ${ev.nombre}`)
+    }
+
+    case 'cerrarEvento': {
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, cerrado: e.cerrado ? null : { por: yo.nombre, en: ahora() } }))
+      const n2 = ev.cerrado ? n : notificar(n, AREAS.filter(x => x !== yo.area && (x === 'Comercial' || opsDeArea(ev, x).length)), ev.id,
+        `${yo.nombre} cerró ${ev.nombre}. El informe de ejecución está listo.`, 'info')
+      return conAuditoria(n2, yo.nombre, ev.cerrado ? 'Reabrió evento' : 'Cerró evento', ev.nombre)
     }
 
     case 'leer':

@@ -32,10 +32,10 @@ Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en produc
 | Usuario | Área | Qué puede hacer |
 |---|---|---|
 | Administrador de la plataforma | — | Administración: usuarios, permisos, reglas de asignación y auditoría. No ve valores. |
-| Analista de Pauta | Pauta | Cargar OP, crear eventos, adjuntar documentos, ver valores |
-| Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, ver valores |
+| Analista de Pauta | Pauta | Cargar OP, crear eventos, adjuntar documentos, ajustar plazos, cerrar eventos, ver valores y métricas |
+| Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, generar el informe para el cliente, ver valores y métricas |
 | Productor BTL | BTL | Adjuntar cotizaciones, ver valores |
-| Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital | Confirmar recibido y marcar tareas. No ven valores ni abren PDF con valores |
+| Jefe de Técnica, Auxiliar de Técnica, Programador de Radio, Coordinador Digital, Community Manager | Técnica, Radio, Digital | Confirmar recibido, marcar tareas, asignar responsables dentro de su área y subir evidencias. No ven valores ni abren PDF con valores |
 
 ## El panel cambia según quién entra
 
@@ -47,6 +47,13 @@ Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en produc
 | Administrador | Usuarios activos, acciones del día, líneas de OP sin regla, documentos faltantes | Calidad de la información y actividad reciente |
 
 La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que cambió, recordatorios, menciones y comentarios). En producción saldrían también por Google Chat vía n8n.
+
+### Plazos, calendario, ejecución y métricas
+
+- **Fechas límite y responsable por tarea:** cada tarea nace con el plazo de su área (Pauta 3 días antes del evento, Radio y Digital 1 día antes, BTL y Técnica el día del montaje). El área o Pauta pueden cambiar la fecha y asignar a otra persona del área. Las vencidas se ven en rojo, la campana avisa de lo que vence hoy o mañana y el panel las cuenta en "Lo que te toca hacer".
+- **Calendario:** mes con montajes, eventos y desmontajes, más los días en que vencen tareas. Marca **choques de agenda** cuando BTL o Técnica tienen dos eventos el mismo día. En celular se ve como agenda.
+- **Ejecución y cierre (pestaña del evento):** cada área registra cuánto ejecutó de su línea y sube evidencias (certificado de emisión, captura, foto). Comercial, Pauta o el administrador generan el **informe para el cliente** (vendido contra ejecutado, sin valores, imprimible como PDF) y Pauta cierra el evento.
+- **Métricas (Pauta, Comercial y administrador):** tiempo medio de confirmación por área, OP que llegaron con menos de 3 días, tareas vencidas, cumplimiento a tiempo y porcentaje ejecutado por evento.
 
 ### Conversaciones
 
@@ -69,6 +76,9 @@ El mismo hilo aparece en la pestaña **Conversación** del evento.
 5. **Como Jefe de Técnica:** OP90001 aparece con "Cambios sin ver" y la lista de lo que cambió desde la v1.
 6. **Como Administrador → Administración:** crea un usuario, crea una regla (por ejemplo, formato contiene "VIDEO" → Digital y Radio) y mira la vista previa; en **Auditoría** aparece todo lo que hiciste.
 7. **Nuevo evento** (Pauta, Comercial o Administrador) y **Adjuntar** un PDF propio: se abre en el visor.
+8. **Plazos y calendario:** como Jefe de Técnica, en **Mis tareas** confirma la v2 y asigna una tarea al Auxiliar de Técnica; en **Calendario** mira el montaje del 11 y las tareas que vencen.
+9. **Ejecución:** como Programador de Radio, en el Festival → **Ejecución** sube una foto o PDF como evidencia de las menciones. Como Analista de Pauta abre el **Informe para el cliente** y cierra el evento.
+10. **Métricas:** como Analista de Pauta o Administrador, revisa quién tarda en confirmar y qué OP llegaron tarde.
 
 ## Regenerar los PDF ficticios
 
@@ -77,3 +87,5 @@ python -m venv .venv
 .venv/Scripts/pip install reportlab
 .venv/Scripts/python scripts/generar_pdfs.py
 ```
+
+Las imágenes de evidencia ficticias (SVG) se generan con `python scripts/generar_evidencias.py` (sin dependencias).

@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { AREAS, PERMISOS, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { AREAS, PERMISOS, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
+import { MetaTarea } from './Plazos.jsx'
+import Ejecucion from './Cierre.jsx'
 
 function Adjuntar({ ev, cerrar, dispatch }) {
   const [tipo, setTipo] = useState('Cotización BTL')
@@ -46,7 +48,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
   const puedeAdjuntar = PERMISOS.adjuntar.includes(yo.area)
 
   const TABS = [['resumen', 'Resumen'], ['ops', `Órdenes de pauta · ${ev.ops.length}`], ['tareas', `Tareas · ${tareas.filter(t => ev.hechas[t.id]).length}/${tareas.length}`],
-    ['chat', `Conversación · ${ev.comentarios.length}${noLeidos(s, yo, ev.id) ? ` (${noLeidos(s, yo, ev.id)} nuevos)` : ''}`], ['acuses', 'Confirmaciones']]
+    ['ejecucion', `Ejecución · ${cumplimiento(ev)} %`], ['chat', `Conversación · ${ev.comentarios.length}${noLeidos(s, yo, ev.id) ? ` (${noLeidos(s, yo, ev.id)} nuevos)` : ''}`], ['acuses', 'Confirmaciones']]
 
   return (
     <>
@@ -171,7 +173,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
 
       {tab === 'tareas' && (
         <div className="caja">
-          <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. Cada área marca las suyas; las demás solo se ven.</p>
+          <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. Cada área marca las suyas; Pauta puede ajustar fechas límite y responsables.</p>
           {AREAS.map(a => {
             const ts = tareas.filter(t => t.area === a)
             if (!ts.length) return null
@@ -181,15 +183,20 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                 <div className="grupo-cab"><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span>
                   <span className="sub">{ts.filter(t => ev.hechas[t.id]).length} de {ts.length} hechas{mia ? ' · tu área' : ''}</span></div>
                 {ts.map(t => (
-                  <label key={t.id} className={`check ${ev.hechas[t.id] ? 'hecha' : ''} ${mia ? '' : 'solo-lectura'}`}>
-                    <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!mia} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
-                    <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
-                  </label>))}
+                  <div key={t.id} className="fila-tarea">
+                    <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''} ${mia ? '' : 'solo-lectura'}`}>
+                      <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!mia} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                      <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                    </label>
+                    <MetaTarea ev={ev} t={t} usuarios={s.usuarios} editable={mia || yo.area === 'Pauta'} dispatch={dispatch} />
+                  </div>))}
               </div>)
           })}
           {!tareas.length && <p className="sub">Sin tareas: el evento no tiene OP.</p>}
         </div>
       )}
+
+      {tab === 'ejecucion' && <Ejecucion ev={ev} yo={yo} verDoc={verDoc} dispatch={dispatch} />}
 
       {tab === 'chat' && (
         <div className="caja chat">

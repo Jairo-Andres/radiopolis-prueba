@@ -26,6 +26,8 @@ export const USUARIOS_INICIALES = [
   { id: 5, nombre: 'Jefe de Técnica', email: 'tecnica@radiopolis.example', area: 'Técnica', rol: 'usuario', activo: true },
   { id: 6, nombre: 'Programador de Radio', email: 'radio@radiopolis.example', area: 'Radio', rol: 'usuario', activo: true },
   { id: 7, nombre: 'Coordinador Digital', email: 'digital@radiopolis.example', area: 'Digital', rol: 'usuario', activo: true },
+  { id: 9, nombre: 'Auxiliar de Técnica', email: 'auxtecnica@radiopolis.example', area: 'Técnica', rol: 'usuario', activo: true },
+  { id: 10, nombre: 'Community Manager', email: 'community@radiopolis.example', area: 'Digital', rol: 'usuario', activo: true },
   { id: 8, nombre: 'Ejecutivo Comercial 2', email: 'comercial2@radiopolis.example', area: 'Comercial', rol: 'usuario', activo: false },
 ]
 
@@ -80,10 +82,12 @@ export const OP_NUEVA = {
 }
 
 const C = (desc, areas, cant, unidad, vu) => ({ desc, areas, cant, unidad, vu })
+const H = (por, en) => ({ por, en }) // tarea hecha: quién y cuándo
+const E = (id, nombre, url, autor, area, fecha, nota) => ({ id, nombre, url, autor, area, fecha, nota, tipo: 'imagen' })
 
 export const EVENTOS_INICIALES = [
   {
-    id: 1, nombre: 'Festival Gastronómico de Ejemplo', inicio: '2027-03-12', fin: '2027-03-14',
+    id: 1, nombre: 'Festival Gastronómico de Ejemplo', inicio: '2027-03-12', fin: '2027-03-14', montaje: '2027-03-11', desmontaje: '2027-03-15',
     lugar: 'Parque Central de Ejemplo, Bogotá', responsable: 'Analista de Pauta',
     descripcion: 'Festival de tres días con stands de comida, tarima de música en vivo y zona de marcas. Dos patrocinadores: Bebidas Ficticias del Valle (principal) y Electrodomésticos Imaginarios (segundo). La campaña en radio y redes arranca el 1 de marzo y la activación BTL se hace en el parque durante el festival.',
     horario: 'Montaje 11 mar desde las 14:00 · Abierto 12–14 mar, 11:00 a 21:00',
@@ -91,12 +95,12 @@ export const EVENTOS_INICIALES = [
       { numero: 'OP90001', cliente: 'BEBIDAS FICTICIAS DEL VALLE SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS', ordenCliente: '55001-1', ejecutivo: 'Ejecutivo Comercial 1', periodo: '1 al 14 de marzo',
         descripcion: 'Patrocinio principal: campaña de expectativa en Emisora A y B (promos, cuñas y menciones en el programa de la mañana), dos reels en redes, transmisión en vivo desde el festival y activación de marca BTL en el parque.',
         versiones: [
-          { v: 1, fecha: '2027-03-05', pdf: 'docs/OP90001-v1.pdf', nota: '05 MAR versión inicial de la propuesta PW90001.', lineas: lineasOP90001v1 },
-          { v: 2, fecha: '2027-03-10', pdf: 'docs/OP90001-v2.pdf', nota: '08 MAR ajuste de productos solicitado por la agencia. 10 MAR legalización de la propuesta PW90001 con aprobación del cliente para facturación.', lineas: lineasOP90001v2 },
+          { v: 1, fecha: '2027-03-05', publicada: '09:00', pdf: 'docs/OP90001-v1.pdf', nota: '05 MAR versión inicial de la propuesta PW90001.', lineas: lineasOP90001v1 },
+          { v: 2, fecha: '2027-03-10', publicada: '15:03', pdf: 'docs/OP90001-v2.pdf', nota: '08 MAR ajuste de productos solicitado por la agencia. 10 MAR legalización de la propuesta PW90001 con aprobación del cliente para facturación.', lineas: lineasOP90001v2 },
         ] },
       { numero: 'OP90002', cliente: 'ELECTRODOMÉSTICOS IMAGINARIOS SAS', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA', ordenCliente: '7720-3', ejecutivo: 'Ejecutivo Comercial 2', periodo: '8 al 14 de marzo',
         descripcion: 'Segundo patrocinador: promos en Emisora A, menciones en el programa de la tarde de Emisora B, un video en TikTok, 5.000 mensajes a comunidades de WhatsApp y un stand BTL dentro del festival.',
-        versiones: [{ v: 1, fecha: '2027-03-11', pdf: 'docs/OP90002-v1.pdf', nota: 'Segundo patrocinador del evento. 11 MAR legalización de la propuesta PW90002 con aprobación del cliente para facturación.', lineas: lineasOP90002 }] },
+        versiones: [{ v: 1, fecha: '2027-03-11', publicada: '08:02', pdf: 'docs/OP90002-v1.pdf', nota: 'Segundo patrocinador del evento. 11 MAR legalización de la propuesta PW90002 con aprobación del cliente para facturación.', lineas: lineasOP90002 }] },
     ],
     documentos: [
       { id: 'd1', tipo: 'Cotización BTL', nombre: 'COT-BTL-301', fecha: '2027-03-02', autor: 'Productor BTL', pdf: 'docs/COT-BTL-301.pdf', conValores: true,
@@ -115,7 +119,17 @@ export const EVENTOS_INICIALES = [
           C('Mensaje masivo a comunidades de WhatsApp el jueves 11', ['Digital'])] },
     ],
     acuses: { Comercial: { OP90001: 2, OP90002: 1 }, Pauta: { OP90001: 2, OP90002: 1 }, BTL: { OP90001: 2 }, Técnica: { OP90001: 1 }, Radio: { OP90001: 2 }, Digital: {} },
-    hechas: { 'OP90001-0-Pauta': 1, 'OP90001-1-Pauta': 1, 'OP90001-2-Pauta': 1, 'OP90001-0-Radio': 1, 'OP90001-1-Radio': 1, 'OP90001-6-BTL': 1 },
+    hechas: { 'OP90001-0-Pauta': H('Analista de Pauta', '2027-03-06 10:00'), 'OP90001-1-Pauta': H('Analista de Pauta', '2027-03-06 10:05'), 'OP90001-2-Pauta': H('Analista de Pauta', '2027-03-10 16:00'),
+      'OP90001-0-Radio': H('Programador de Radio', '2027-03-07 09:30'), 'OP90001-1-Radio': H('Programador de Radio', '2027-03-07 09:40'), 'OP90001-6-BTL': H('Productor BTL', '2027-03-11 09:00') },
+    acuseFechas: { Comercial: { OP90001: '2027-03-10 16:00', OP90002: '2027-03-11 07:55' }, Pauta: { OP90001: '2027-03-10 15:03', OP90002: '2027-03-11 08:02' },
+      BTL: { OP90001: '2027-03-10 18:30' }, Técnica: { OP90001: '2027-03-06 11:41' }, Radio: { OP90001: '2027-03-10 17:20' } },
+    limites: {}, responsables: {},
+    ejecutado: { 'OP90001-0': 40, 'OP90001-1': 36, 'OP90001-4': 1 },
+    evidencias: {
+      'OP90001-0': [E('x1', 'Certificado de emisión Emisora A, 1–10 mar', 'evidencias/cert-emision-a.svg', 'Programador de Radio', 'Radio', '2027-03-10 18:00', '40 de 60 promos emitidas; el resto sale del 11 al 14.')],
+      'OP90001-1': [E('x2', 'Certificado de emisión Emisora B, 1–10 mar', 'evidencias/cert-emision-b.svg', 'Programador de Radio', 'Radio', '2027-03-10 18:05', '36 de 60 promos emitidas.')],
+      'OP90001-4': [E('x3', 'Reel 1 publicado en Instagram', 'evidencias/reel-1.svg', 'Coordinador Digital', 'Digital', '2027-03-08 12:00', 'Publicado el 8 mar. Falta el reel 2 (lo agregó la v2).')],
+    },
     comentarios: [
       { id: 'c1', autor: 'Jefe de Técnica', area: 'Técnica', fecha: '2027-03-10 09:12', texto: '¿Ya está el rider de la tarima? Lo necesitamos 48 h antes del montaje.' },
       { id: 'c2', autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-10 10:40', texto: '@Técnica el rider está en la cotización COT-BTL-301, ítem 2: sonido e iluminación los 3 días. Hoy les envío el detalle de potencia.', acuerdo: true, ref: { tipo: 'doc', id: 'd1' } },
@@ -123,32 +137,37 @@ export const EVENTOS_INICIALES = [
     ],
   },
   {
-    id: 2, nombre: 'Concierto Parque Norte de Ejemplo', inicio: '2027-03-20', fin: '2027-03-20',
+    id: 2, nombre: 'Concierto Parque Norte de Ejemplo', inicio: '2027-03-20', fin: '2027-03-20', montaje: '2027-03-20', desmontaje: '2027-03-21',
     lugar: 'Parque Norte de Ejemplo, Medellín', responsable: 'Analista de Pauta',
     descripcion: 'Concierto gratuito de una noche con tres artistas locales. Un solo patrocinador con campaña de cuñas en radio y activación de marca en la entrada.',
     horario: 'Montaje 20 mar desde las 08:00 · Concierto 18:00 a 23:00',
     ops: [{ numero: 'OP90010', cliente: 'TELEFONÍA INVENTADA SAS', agencia: 'AGENCIA EJEMPLO DE MEDIOS SAS', ordenCliente: '991-2', ejecutivo: 'Ejecutivo Comercial 3', periodo: '1 al 20 de marzo',
       descripcion: 'Patrocinio único: 80 cuñas de 30 s en Emisora A y activación BTL en la entrada del concierto.',
-      versiones: [{ v: 1, fecha: '2027-03-01', pdf: 'docs/OP90010-v1.pdf', nota: 'Patrocinador principal. 01 MAR legalización de la propuesta PW90010.', lineas: [
+      versiones: [{ v: 1, fecha: '2027-03-01', publicada: '08:00', pdf: 'docs/OP90010-v1.pdf', nota: 'Patrocinador principal. 01 MAR legalización de la propuesta PW90010.', lineas: [
         L('EMISORA A FM', 'MUSICAL', 'CUÑA', 30, 80, 650000, .9, .1), L('MARCA DIGITAL', 'BTL', 'EVENTO BTL', null, 1, 25000000, 0, .1)] }] }],
     documentos: [{ id: 'd4', tipo: 'Cotización BTL', nombre: 'COT-BTL-310', fecha: '2027-02-25', autor: 'Productor BTL', pdf: 'docs/COT-BTL-310.pdf', conValores: true,
       resumen: 'Montaje de la activación en la entrada del concierto.',
       items: [C('Carpa 6×3 m con branding', ['BTL'], 1, 'unidad', 4200000), C('Pantalla LED 3×2 m', ['Técnica'], 1, 'día', 3800000), C('Impulsadores', ['BTL'], 6, 'persona', 250000)] }],
     acuses: { Comercial: { OP90010: 1 }, Pauta: { OP90010: 1 }, BTL: { OP90010: 1 }, Técnica: { OP90010: 1 }, Radio: { OP90010: 1 }, Digital: {} },
-    hechas: { 'OP90010-0-Pauta': 1, 'OP90010-0-Radio': 1, 'OP90010-1-BTL': 1, 'OP90010-1-Técnica': 1 },
+    hechas: { 'OP90010-0-Pauta': H('Analista de Pauta', '2027-03-02 09:00'), 'OP90010-0-Radio': H('Programador de Radio', '2027-03-03 11:00'),
+      'OP90010-1-BTL': H('Productor BTL', '2027-03-09 16:30'), 'OP90010-1-Técnica': H('Jefe de Técnica', '2027-03-10 10:00') },
+    acuseFechas: { Comercial: { OP90010: '2027-03-01 09:00' }, Pauta: { OP90010: '2027-03-01 08:00' }, BTL: { OP90010: '2027-03-02 10:00' },
+      Técnica: { OP90010: '2027-03-03 15:30' }, Radio: { OP90010: '2027-03-01 11:00' } },
+    limites: {}, responsables: {}, ejecutado: { 'OP90010-0': 30 },
+    evidencias: { 'OP90010-0': [E('x4', 'Certificado de emisión Emisora A, 1–10 mar', 'evidencias/cert-emision-c.svg', 'Programador de Radio', 'Radio', '2027-03-10 18:10', '30 de 80 cuñas emitidas.')] },
     comentarios: [{ id: 'c4', autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-09 16:30', texto: 'Carpa y pantalla confirmadas con el proveedor.' }],
   },
   {
-    id: 3, nombre: 'Feria Universitaria de Ejemplo', inicio: '2027-04-02', fin: '2027-04-03',
+    id: 3, nombre: 'Feria Universitaria de Ejemplo', inicio: '2027-04-02', fin: '2027-04-03', montaje: '2027-04-01', desmontaje: '2027-04-04',
     lugar: 'Campus de Ejemplo, Cali', responsable: 'Analista de Pauta',
     descripcion: 'Feria de dos días para estudiantes con zona de marcas. Por ahora solo hay contenido digital vendido; Comercial está cerrando un segundo patrocinador con activación BTL.',
     horario: 'Por confirmar',
     ops: [{ numero: 'OP90020', cliente: 'BANCO IMAGINARIO SA', agencia: 'CENTRAL DE MEDIOS INVENTADA LTDA', ordenCliente: '4410-1', ejecutivo: 'Ejecutivo Comercial 1', periodo: '20 mar al 3 abr',
       descripcion: 'Tres reels en las redes de la marca digital promocionando la feria.',
-      versiones: [{ v: 1, fecha: '2027-03-08', pdf: 'docs/OP90020-v1.pdf', nota: '08 MAR legalización de la propuesta PW90020.', lineas: [L('MARCA DIGITAL', 'REDES SOCIALES', 'REEL', null, 3, 3000000, .4, .15)] }] }],
+      versiones: [{ v: 1, fecha: '2027-03-08', publicada: '10:00', pdf: 'docs/OP90020-v1.pdf', nota: '08 MAR legalización de la propuesta PW90020.', lineas: [L('MARCA DIGITAL', 'REDES SOCIALES', 'REEL', null, 3, 3000000, .4, .15)] }] }],
     documentos: [],
     acuses: { Comercial: {}, Pauta: { OP90020: 1 }, BTL: {}, Técnica: {}, Radio: {}, Digital: {} },
-    hechas: {},
+    hechas: {}, acuseFechas: { Pauta: { OP90020: '2027-03-08 10:00' } }, limites: {}, responsables: {}, ejecutado: {}, evidencias: {},
     comentarios: [],
   },
 ]
@@ -212,7 +231,8 @@ export function estadoArea(ev, area) {
   if (sin.length) return { estado: 'pendiente', texto: `No ha confirmado ${sin.map(o => o.numero).join(', ')}` }
   const tareas = tareasDeEvento(ev).filter(t => t.area === area)
   const hechas = tareas.filter(t => ev.hechas[t.id]).length
-  if (hechas < tareas.length) return { estado: 'proceso', texto: `${hechas} de ${tareas.length} tareas hechas` }
+  const venc = tareas.filter(t => vencimiento(ev, t) === 'vencida').length
+  if (hechas < tareas.length) return { estado: 'proceso', texto: `${hechas} de ${tareas.length} tareas hechas${venc ? ` · ${venc} ${venc === 1 ? 'vencida' : 'vencidas'}` : ''}` }
   return { estado: 'lista', texto: 'Lista' }
 }
 
@@ -244,9 +264,49 @@ export function pendientesDeArea(ev, area) {
     else if (v < ult) out.push({ tipo: 'cambio', op, texto: `Revisar el cambio de ${op.numero} (v${v} → v${ult})` })
   }
   const t = tareasDeEvento(ev).filter(t => t.area === area && !ev.hechas[t.id])
-  if (t.length) out.push({ tipo: 'tareas', texto: `Completar ${t.length} ${t.length === 1 ? 'tarea' : 'tareas'}` })
+  const venc = t.filter(x => vencimiento(ev, x) === 'vencida').length
+  if (t.length) out.push({ tipo: 'tareas', vencidas: venc, texto: `Completar ${t.length} ${t.length === 1 ? 'tarea' : 'tareas'}${venc ? ` (${venc} ${venc === 1 ? 'vencida' : 'vencidas'})` : ''}` })
   return out
 }
+
+// ---------- Plazos, responsables y ejecución ----------
+export const sumarDias = (f, n) => { const d = new Date(f.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+export const montajeDe = ev => ev.montaje || sumarDias(ev.inicio, -1)
+export const desmontajeDe = ev => ev.desmontaje || sumarDias(ev.fin, 1)
+// Plazo por defecto de cada área frente al evento (editable por tarea)
+export const PLAZOS = {
+  Pauta: { fn: ev => sumarDias(ev.inicio, -3), texto: '3 días antes del evento (programar emisiones)' },
+  Radio: { fn: ev => sumarDias(ev.inicio, -1), texto: '1 día antes del evento' },
+  Digital: { fn: ev => sumarDias(ev.inicio, -1), texto: '1 día antes del evento' },
+  BTL: { fn: montajeDe, texto: 'el día del montaje' },
+  Técnica: { fn: montajeDe, texto: 'el día del montaje' },
+  Comercial: { fn: ev => ev.inicio, texto: 'el día del evento' },
+}
+export const limiteDe = (ev, t) => ev.limites?.[t.id] || PLAZOS[t.area].fn(ev)
+export const responsableDe = (ev, t, usuarios) => usuarios.find(u => u.id === ev.responsables?.[t.id] && u.activo) || usuarios.find(u => u.area === t.area && u.activo)
+// 'vencida' | 'pronto' (vence hoy o mañana) | null
+export function vencimiento(ev, t) {
+  if (ev.hechas[t.id]) return null
+  const d = diasHasta(limiteDe(ev, t))
+  return d < 0 ? 'vencida' : d <= 1 ? 'pronto' : null
+}
+export const tareasVencidas = (ev, area) => tareasDeEvento(ev).filter(t => (!area || t.area === area) && vencimiento(ev, t) === 'vencida')
+export const aTiempo = (ev, t) => { const h = ev.hechas[t.id]; return h?.en ? h.en.slice(0, 10) <= limiteDe(ev, t) : null }
+
+// Ejecución: cada línea de la OP vigente frente a lo ejecutado y sus evidencias
+export function lineasEjecucion(ev) {
+  return ev.ops.flatMap(op => op.versiones.at(-1).lineas.map((l, i) => {
+    const key = `${op.numero}-${i}`, hecho = ev.ejecutado?.[key] || 0, ev_ = ev.evidencias?.[key] || []
+    const pct = Math.min(100, Math.round(hecho / l.cant * 100))
+    return { key, op, l, areas: areasDeLinea(l), hecho, evidencias: ev_, pct,
+      estado: hecho >= l.cant && ev_.length ? 'cumplido' : hecho > 0 || ev_.length ? 'parcial' : 'sin' }
+  }))
+}
+export const cumplimiento = ev => { const ls = lineasEjecucion(ev); return ls.length ? Math.round(ls.reduce((s, x) => s + x.pct, 0) / ls.length) : 0 }
+
+// Horas entre la publicación de una versión y su confirmación
+export const horasEntre = (a, b) => Math.max(0, (new Date(b.replace(' ', 'T')) - new Date(a.replace(' ', 'T'))) / 3600000)
+export const publicadaEn = v => `${v.fecha} ${v.publicada || '08:00'}`
 
 export const docsFaltantes = ev => ev.ops.length ? ['Cotización BTL', 'Orden del cliente'].filter(t => !ev.documentos.some(d => d.tipo === t)) : []
 export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()

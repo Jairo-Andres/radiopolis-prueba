@@ -27,7 +27,7 @@ function FilaEvento({ ev, yo, perfil, abrir }) {
     <button className="fila-evento" onClick={() => abrir(ev.id)}>
       <Cuenta d={diasHasta(ev.inicio)} />
       <div className="fila-info">
-        <div className="fila-titulo"><b>{ev.nombre}</b>{perfil === 'operativo' && mio && <span className="tu-estado">Tu área: <Estado e={mio} /></span>}</div>
+        <div className="fila-titulo"><b>{ev.nombre}</b>{ev.cerrado && <span className="badge lista">Cerrado</span>}{perfil === 'operativo' && mio && <span className="tu-estado">Tu área: <Estado e={mio} /></span>}</div>
         <p className="resumen">{ev.descripcion}</p>
         <span className="meta"><Icono n="calendario" s={13} />{fecha(ev.inicio)}{ev.fin !== ev.inicio && ` – ${fecha(ev.fin)}`} ({cuando(diasHasta(ev.inicio))})<Icono n="lugar" s={13} />{ev.lugar}
           {perfil === 'comercial' ? <><Icono n="rayo" s={13} />{pesos(valor)}</> : <><Icono n="doc" s={13} />{ev.ops.length} OP · {ev.documentos.length} docs</>}</span>
@@ -136,7 +136,7 @@ export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTar
               {!misAcciones.length && <p className="ok-texto"><Icono n="check" s={14} /> {area} está al día en todos sus eventos.</p>}
               <ul className="acciones-lista">
                 {misAcciones.map((p, i) => (
-                  <li key={i} className={p.tipo}>
+                  <li key={i} className={`${p.tipo} ${p.vencidas ? 'vencida' : ''}`}>
                     <div><b>{p.texto}</b><span className="sub">{p.ev.nombre} · {cuando(diasHasta(p.ev.inicio))}</span></div>
                     {p.tipo === 'tareas' ? <button className="btn chico" onClick={irTareas}>Ir</button>
                       : <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={irTareas}>{p.tipo === 'cambio' ? 'Revisar' : 'Confirmar'}</button>}

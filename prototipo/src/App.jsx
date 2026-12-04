@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
@@ -8,18 +8,25 @@ import MisTareas from './MisTareas.jsx'
 import CargarOP from './CargarOP.jsx'
 import Admin from './Admin.jsx'
 import Conversaciones, { totalNoLeidos } from './Conversaciones.jsx'
+import Calendario from './Calendario.jsx'
+import Metricas from './Metricas.jsx'
+import { alertasDePlazo } from './Plazos.jsx'
 
 function NuevoEvento({ cerrar, crear }) {
-  const [d, setD] = useState({ nombre: '', inicio: '2027-04-10', fin: '2027-04-10', lugar: '', horario: '', descripcion: '' })
+  const [d, setD] = useState({ nombre: '', inicio: '2027-04-10', fin: '2027-04-10', montaje: '2027-04-09', desmontaje: '2027-04-11', lugar: '', horario: '', descripcion: '' })
   const set = (k, v) => setD({ ...d, [k]: v })
-  const valido = d.nombre.trim() && d.lugar.trim() && d.inicio && d.fin >= d.inicio
+  const valido = d.nombre.trim() && d.lugar.trim() && d.inicio && d.fin >= d.inicio && d.montaje <= d.inicio && d.desmontaje >= d.fin
   return (
     <Modal titulo={<><Icono n="calendario" />Nuevo evento</>} sub="Crea el evento antes de que lleguen las OP; luego la IA las vinculará aquí." cerrar={cerrar} ancho={600}>
       <div className="form">
         <label>Nombre del evento<input value={d.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej.: Carrera Atlética de Ejemplo" /></label>
         <div className="form-fila">
-          <label>Inicia<input type="date" value={d.inicio} min={HOY} onChange={e => setD({ ...d, inicio: e.target.value, fin: e.target.value > d.fin ? e.target.value : d.fin })} /></label>
-          <label>Termina<input type="date" value={d.fin} min={d.inicio} onChange={e => set('fin', e.target.value)} /></label>
+          <label>Inicia<input type="date" value={d.inicio} min={HOY} onChange={e => { const i = e.target.value; if (!i) return; const f = i > d.fin ? i : d.fin; setD({ ...d, inicio: i, fin: f, montaje: sumarDias(i, -1), desmontaje: sumarDias(f, 1) }) }} /></label>
+          <label>Termina<input type="date" value={d.fin} min={d.inicio} onChange={e => e.target.value && setD({ ...d, fin: e.target.value, desmontaje: sumarDias(e.target.value, 1) })} /></label>
+        </div>
+        <div className="form-fila">
+          <label>Montaje<input type="date" value={d.montaje} max={d.inicio} onChange={e => set('montaje', e.target.value)} /><span className="sub">Fecha límite de BTL y Técnica</span></label>
+          <label>Desmontaje<input type="date" value={d.desmontaje} min={d.fin} onChange={e => set('desmontaje', e.target.value)} /></label>
         </div>
         <label>Lugar<input value={d.lugar} onChange={e => set('lugar', e.target.value)} placeholder="Ej.: Estadio de Ejemplo, Bogotá" /></label>
         <label>Horario<input value={d.horario} onChange={e => set('horario', e.target.value)} placeholder="Ej.: Montaje 9 abr 14:00 · Evento 7:00 a 13:00" /></label>
@@ -48,7 +55,9 @@ export default function App() {
     { k: 'panel', corto: 'Panel', label: 'Panel de eventos', icono: 'panel', titulo: 'Panel de eventos', sub: 'Qué eventos vienen y qué área ya está lista', ver: true },
     { k: 'tareas', corto: 'Tareas', label: 'Mis tareas', icono: 'tareas', titulo: `Mis tareas · ${yo.area}`, sub: 'Lo que le toca a tu área en cada evento', ver: !!yo.area },
     { k: 'conversaciones', corto: 'Chat', label: 'Conversaciones', icono: 'chat', titulo: 'Conversaciones', sub: 'Canal general y un hilo por evento. Usa @Área para avisar a un área.', ver: true },
+    { k: 'calendario', corto: 'Calendario', label: 'Calendario', icono: 'calendario', titulo: 'Calendario', sub: 'Montajes, eventos, desmontajes y fechas límite de tareas', ver: true },
     { k: 'cargar', corto: 'Cargar OP', label: 'Cargar OP', icono: 'subir', titulo: 'Cargar orden de pauta', sub: 'La IA lee el PDF; tú confirmas', ver: PERMISOS.cargarOP.includes(yo.area) },
+    { k: 'metricas', corto: 'Métricas', label: 'Métricas', icono: 'grafico', titulo: 'Métricas de cumplimiento', sub: 'Quién confirma a tiempo, qué OP llegan tarde y cuánto se ejecutó de lo vendido', ver: esAdmin || ['Pauta', 'Comercial'].includes(yo.area) },
     { k: 'admin', corto: 'Admin', label: 'Administración', icono: 'engranaje', titulo: 'Administración', sub: 'Usuarios, permisos, reglas de asignación y auditoría', ver: esAdmin },
   ].filter(n => n.ver)
 
@@ -66,6 +75,7 @@ export default function App() {
   const perfil = perfilDe(yo)
   const misNotis = s.notificaciones.filter(n => n.area === yo.area)
   const noLeidas = misNotis.filter(n => !n.leida).length
+  const plazos = yo.area ? alertasDePlazo(s.eventos, yo.area, tareasDeEvento) : []
   const [campana, setCampana] = useState(false)
   useEffect(() => {
     const tecla = e => { if (e.key === 'Escape') { setMenu(false); setCampana(false) } }
@@ -116,13 +126,15 @@ export default function App() {
       </aside>
 
       <nav className="nav-movil">
-        {NAV.map(n => (
+        {NAV.slice(0, 4).map(n => (
           <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
             <span className="nav-icono"><Icono n={n.icono} s={20} />
               {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
               {n.k === 'conversaciones' && sinLeer > 0 && <span className="contador">{sinLeer}</span>}</span>
             {n.corto}
           </button>))}
+        {NAV.length > 4 && <button className={NAV.slice(4).some(n => n.k === actual.k) ? 'on' : ''} onClick={() => setMenu(true)}>
+          <span className="nav-icono"><Icono n="menu" s={20} /></span>Más</button>}
       </nav>
 
       <div className="contenido">
@@ -136,11 +148,14 @@ export default function App() {
             <span className="hoy"><Icono n="calendario" s={14} /><span className="hoy-txt">Hoy · </span>{fecha(HOY)}<span className="hoy-txt"> 2027</span> <em>demo</em></span>
             {yo.area && <div className="campana-wrap">
               <button className={`campana ${noLeidas ? 'con' : ''}`} onClick={() => setCampana(!campana)} title="Notificaciones">
-                <Icono n="campana" s={18} />{noLeidas > 0 && <span className="contador">{noLeidas}</span>}</button>
+                <Icono n="campana" s={18} />{noLeidas > 0 ? <span className="contador">{noLeidas}</span> : plazos.some(x => x.v === 'vencida') && <span className="contador punto-rojo" />}</button>
               {campana && <div className="velo transparente" onClick={() => setCampana(false)} />}
               {campana && <div className="notis">
                 <div className="notis-cab"><b>Notificaciones de {yo.area}</b>{noLeidas > 0 && <a onClick={() => dispatch({ type: 'leer' })}>Marcar todo leído</a>}</div>
                 <p className="sub notis-nota">En producción llegan también por Google Chat.</p>
+                {plazos.length > 0 && <div className="notis-plazos" onClick={() => { ir('tareas'); setCampana(false) }}>
+                  <Icono n="reloj" s={14} /><div><b>{plazos.filter(x => x.v === 'vencida').length} vencidas · {plazos.filter(x => x.v === 'pronto').length} vencen hoy o mañana</b>
+                    <span className="sub">{plazos.slice(0, 2).map(x => `${x.t.desc.split(' · ')[0].toLowerCase()} (${x.ev.nombre.split(' ')[0]}, ${fecha(x.lim)})`).join(' · ')}</span></div></div>}
                 <ul>{misNotis.slice(0, 8).map(n => (
                   <li key={n.id} className={`${n.leida ? '' : 'nueva'} ${n.tipo}`} onClick={() => { dispatch({ type: 'leer', id: n.id }); n.hilo ? abrirHilo(n.hilo) : abrirEvento(n.eventoId); setCampana(false) }}>
                     <span className="noti-punto" /><div>{n.texto}<span className="sub">{fecha(n.fecha)} · {n.fecha.slice(11)}</span></div></li>))}
@@ -152,8 +167,10 @@ export default function App() {
         <main>
           {actual.k === 'panel' && !ev && <Panel key={yo.id} s={s} yo={yo} dispatch={dispatch} abrir={setEventoId} irTareas={() => ir('tareas')} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
           {actual.k === 'panel' && ev && <Detalle key={ev.id} s={s} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} irConversacion={() => abrirHilo(ev.id)} />}
-          {actual.k === 'tareas' && <MisTareas yo={yo} eventos={s.eventos} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} />}
+          {actual.k === 'tareas' && <MisTareas yo={yo} eventos={s.eventos} usuarios={s.usuarios} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} />}
           {actual.k === 'conversaciones' && <Conversaciones key={yo.id} s={s} yo={yo} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} hiloInicial={hiloInicial} />}
+          {actual.k === 'calendario' && <Calendario s={s} yo={yo} abrirEvento={abrirEvento} />}
+          {actual.k === 'metricas' && <Metricas s={s} abrirEvento={abrirEvento} />}
           {actual.k === 'cargar' && <CargarOP eventos={s.eventos} dispatch={dispatch} abrirEvento={abrirEvento} />}
           {actual.k === 'admin' && <Admin estado={s} dispatch={dispatch} />}
         </main>
