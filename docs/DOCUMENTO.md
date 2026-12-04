@@ -93,46 +93,76 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 
 ## 2. Propuesta rápida
 
-**Objetivo:** en 1–2 semanas, que cada OP nueva o ajustada llegue a las áreas correctas con registro de recibido, usando lo que la empresa ya tiene.
+**Objetivo:** en 2 semanas, con lo que la empresa ya tiene (n8n y Google Workspace), que cada OP nueva o ajustada llegue a las áreas correctas, que quede registro de quién la recibió y que cada área sepa qué entregar y qué prueba dejar. Aplica las mismas reglas del prototipo, pero sin construir una aplicación.
 
 **Herramientas y por qué:**
-- **n8n** (ya existe en la empresa): orquesta el flujo sin desplegar un servidor nuevo.
-- **Google Drive / Gmail** (todos tienen cuenta): entrada de PDF sin cambiar hábitos.
-- **LLM con salida estructurada** (ej. Claude o Gemini vía nodo de n8n): convierte el PDF en JSON con un esquema fijo. Un LLM tolera cambios de formato mejor que un parser por posiciones.
-- **Google Sheets**: almacenamiento visible y editable por personas no técnicas; suficiente para el volumen supuesto.
-- **Google Chat o correo**: aviso a cada área por el canal que ya usa.
+- **n8n** (ya existe): orquesta todo sin desplegar un servidor nuevo.
+- **Google Drive**: entrada de PDF (OP, cotización BTL, orden del cliente) y carpeta de evidencias por evento.
+- **LLM con salida estructurada** desde un nodo de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
+- **Google Sheets**: los datos y la configuración, visibles y editables por personas no técnicas. Suficiente para decenas de eventos al mes (S4).
+- **Gmail o Google Chat**: avisos a cada área por el canal que ya usa.
+- **Google Forms**: subir evidencia y dejar notas desde el celular, con la cuenta corporativa (identifica a quien responde).
 
-**Flujo:**
+### 2.1 Qué se lleva del prototipo y cómo
+
+| En el prototipo | En la propuesta rápida |
+|---|---|
+| Cargar OP con IA y revisión de Pauta | n8n extrae el PDF de la carpeta "OP entrantes"; si un campo sale con confianza baja o las sumas no cuadran, la OP queda en estado *Por revisar* y se avisa a Pauta. Nada se publica solo (S6). |
+| Versiones y "qué cambió" | Si el número de OP ya existe, se guarda como nueva versión y n8n compara línea por línea; el aviso dice qué cambió. |
+| Reglas línea → área | Hoja `Reglas` (formato contiene → áreas), editable por el administrador. |
+| Plantillas por tipo de evento | Hoja `Plantillas` (tipo, área, tarea). |
+| Catálogo de productos y ficha por línea | Hoja `Catalogo` (formato → qué se entrega, prueba al cierre) y columna *Detalle del cliente* en `Lineas`, que llenan Comercial o Pauta. |
+| Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Acuses`. |
+| Marcar tareas, evidencias y notas | Formulario por tarea (enlace en el aviso): marcar hecha, subir la evidencia a la carpeta del evento y dejar una nota (lo que se hizo, cambio solicitado o aclaración). n8n verifica que quien responde sea el asignado o el jefe. |
+| Documentos faltantes | Revisión diaria: si un evento con líneas de BTL no tiene cotización, o falta la orden del cliente, se avisa a BTL o a Comercial. |
+| Recordatorios y plazos | Revisión diaria: tareas que vencen hoy o vencidas y áreas sin confirmar a 3 días del evento → recordatorio al jefe del área y resumen para Pauta. |
+| Panel por área | Hoja `Tablero` con fórmulas y formato condicional (estado de cada área por evento), sin valores en pesos. |
+| Valores en pesos ocultos | Los valores van en un archivo aparte, compartido solo con Comercial, Pauta y BTL. Los avisos a Técnica, Radio y Digital no incluyen pesos ni el PDF original. |
+
+### 2.2 Flujos de n8n
 
 ```mermaid
 flowchart LR
-  A[PDF de OP en carpeta Drive<br/>'OP entrantes'] --> B[n8n: trigger nuevo archivo]
-  B --> C[Extraer texto del PDF]
-  C --> D[LLM → JSON con esquema<br/>OP, cliente, evento, líneas]
-  D --> E{Validación<br/>sumas y campos}
-  E -- falla --> R[Aviso a Pauta para revisar]
-  E -- ok --> F{¿OP ya existe?}
-  F -- no --> G[Crear filas: Evento/OP/Líneas]
-  F -- sí --> H[Nueva versión + diff de líneas]
-  G --> I[Reglas línea → área<br/>crear tareas]
-  H --> I
-  I --> J[Aviso por área<br/>sin valores $ para Técnica/Radio/Digital]
-  J --> K[Botón 'Recibido'<br/>webhook n8n]
-  K --> L[Hoja 'Acuses':<br/>usuario, área, versión, fecha]
+  A[PDF en Drive<br/>'OP entrantes'] --> B[Extraer texto]
+  B --> C[LLM → JSON + confianza]
+  C --> D{Sumas ok y<br/>confianza alta?}
+  D -- no --> R[Estado 'Por revisar'<br/>aviso a Pauta]
+  R --> P[Pauta corrige en Sheets<br/>y aprueba]
+  D -- sí --> E{¿OP ya existe?}
+  P --> E
+  E -- no --> F[Crear evento, OP y líneas]
+  E -- sí --> G[Nueva versión<br/>+ diff de líneas]
+  F --> H[Reglas + plantilla + catálogo<br/>→ tareas por área]
+  G --> H
+  H --> I[Aviso al jefe de cada área<br/>qué cambió · qué entregar · sin $]
+  I --> J[Botón 'Recibido'<br/>webhook valida jefe]
+  J --> K[(Hoja Acuses)]
 ```
 
-**Hojas de Google Sheets:** `Eventos`, `OP` (número, versión, cliente, fecha), `Lineas`, `Tareas` (área, estado), `Acuses`, `Cambios`. Una hoja separada con valores en pesos compartida solo con Comercial, Pauta y BTL.
+| Flujo | Disparador | Hace |
+|---|---|---|
+| 1. Ingesta de OP | Archivo nuevo en "OP entrantes" | Extracción, validación, versión, tareas y avisos (diagrama). |
+| 2. Recibido | Webhook del botón | Valida el jefe del área y registra el acuse. |
+| 3. Tareas y evidencias | Envío del formulario | Marca la tarea, guarda la evidencia y la nota, y avisa al área si la nota es de otra. |
+| 4. Revisión diaria | Cron 7:00 a. m. | Plazos vencidos, áreas sin confirmar y documentos faltantes → recordatorios. |
 
-**Qué resuelve:** registro de recibido, aviso inmediato, detección de cambios, una hoja que sirve de tablero básico.
+**Hojas de Google Sheets:** `Eventos`, `OP`, `Versiones`, `Lineas` (con detalle del cliente), `Tareas` (área, responsable, fecha límite, estado), `Acuses`, `Evidencias`, `Notas`, `Usuarios` (área y si es jefe), `Reglas`, `Plantillas`, `Catalogo`, `Tablero`. Archivo aparte `Valores` con los pesos.
+
+### 2.3 Plan de 2 semanas
+
+- **Semana 1:** hojas y configuración (usuarios, reglas, catálogo, plantillas), flujo 1 con las OP de ejemplo y flujo 2. Prueba con Pauta y un área.
+- **Semana 2:** flujos 3 y 4, tablero y ajustes con todas las áreas en un evento real. Se mide cuánto tardan las áreas en confirmar y cuántas OP necesitaron revisión.
+
+**Qué resuelve:** registro de quién recibió qué versión y cuándo, aviso inmediato con lo que cambió, qué entregar y qué prueba dejar por línea, documentos y plazos vigilados, y un tablero básico.
 
 **Límites (y por qué no es la solución final):**
-- Sheets no es una base relacional: sin integridad entre evento, OP y líneas; fácil de romper editando a mano.
-- Permisos por archivo/hoja, no por fila: ocultar pesos obliga a duplicar datos.
-- Sin interfaz propia: el tablero es una hoja filtrada.
-- Auditoría débil: cualquiera con edición puede alterar el historial.
-- Lógica repartida en nodos de n8n: difícil de probar y versionar a medida que crece.
+- Sheets no es una base relacional: sin integridad entre evento, OP y líneas, y fácil de romper editando a mano.
+- Permisos por archivo, no por fila: ocultar pesos obliga a duplicar datos.
+- Sin interfaz propia: el tablero es una hoja filtrada y las acciones van por formularios y enlaces.
+- Auditoría débil: quien tenga edición puede alterar el historial (se mitiga con el historial de versiones de Sheets y hojas protegidas).
+- La lógica queda repartida en nodos de n8n: difícil de probar y versionar a medida que crece.
 
-Sirve para **validar el proceso** (qué tareas genera cada línea, qué acusan las áreas) antes de invertir en la aplicación.
+Sirve para **validar el proceso** (qué tareas genera cada línea, qué confirma cada área, qué pruebas se exigen) antes de invertir en la aplicación de la sección 3, que es lo que muestra el prototipo. Las hojas `Reglas`, `Plantillas` y `Catalogo` se migran tal cual a sus tablas.
 
 ---
 
