@@ -50,7 +50,8 @@ Los JSON se generan con `python scripts/generar_n8n.py n8n` a partir de `codigo/
 - La IA **nunca publica sola**: si las líneas no suman el total, falta el evento o un campo sale con confianza menor a 0,8, la OP queda *Por revisar*.
 - El aviso va **solo al jefe** de cada área, y el recibido solo vale a su nombre. Si el jefe cambia en `Usuarios`, los enlaces del anterior dejan de valer.
 - Los correos a las áreas **no llevan valores en pesos** ni el PDF original.
-- Cada versión se guarda aparte; nada se sobrescribe.
+- Cada versión se guarda aparte; nada se sobrescribe. Cada OP publicada deja una fila en `OP` con su versión.
+- Si se sube otra vez un PDF idéntico a la última versión, se ignora: no crea versión ni reenvía correos (probado).
 
 ## Límites conocidos
 

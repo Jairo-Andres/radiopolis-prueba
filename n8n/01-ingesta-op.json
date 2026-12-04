@@ -402,7 +402,7 @@
         -120
       ],
       "parameters": {
-        "jsCode": "// Filas para la hoja Lineas (una por línea de la OP, con su versión). Los valores en pesos\n// van aquí porque esta hoja solo la ven Comercial, Pauta y BTL (archivo aparte en producción).\nconst op = $('Validar extracción').first().json;\n// La versión se calcula con las líneas ya guardadas de esta OP (se leen antes de escribir)\nconst previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);\nconst v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;\nconst ahora = new Date().toISOString();\nreturn op.lineas.map((l, i) => ({ json: {\n  op: op.numero, version: v, linea: i, evento: op.evento, cliente: op.cliente,\n  medio: l.medio, programa: l.programa, formato: l.formato, duracion: l.duracion ?? '',\n  cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto,\n  detalle_cliente: '', registrada: ahora,\n} }));\n"
+        "jsCode": "// Filas para la hoja Lineas (una por línea de la OP, con su versión). Los valores en pesos\n// van aquí porque esta hoja solo la ven Comercial, Pauta y BTL (archivo aparte en producción).\nconst op = $('Validar extracción').first().json;\n// La versión se calcula con las líneas ya guardadas de esta OP (se leen antes de escribir)\nconst previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);\nconst v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;\n// Si el PDF es idéntico a la última versión (mismo archivo subido dos veces), no se crea versión ni se avisa.\nconst firma = ls => ls.map(l => [l.medio, l.programa, l.formato, l.duracion ?? '', Number(l.cantidad), Number(l.valor_neto)].join('|')).sort().join('\n');\nconst ultima = previas.filter(r => Number(r.version) === v - 1);\nif (ultima.length && firma(ultima) === firma(op.lineas)) return [];\nconst ahora = new Date().toISOString();\nreturn op.lineas.map((l, i) => ({ json: {\n  op: op.numero, version: v, linea: i, evento: op.evento, cliente: op.cliente,\n  medio: l.medio, programa: l.programa, formato: l.formato, duracion: l.duracion ?? '',\n  cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto,\n  detalle_cliente: '', registrada: ahora,\n} }));\n"
       }
     },
     {
@@ -489,6 +489,58 @@
           "__rl": true,
           "mode": "name",
           "value": "Tareas"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "o3",
+      "name": "Fila OP publicada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "// Deja la OP publicada en la hoja OP (una fila por versión), para que el tablero sepa qué está vigente.\nconst op = $('Validar extracción').first().json;\nconst v = $('Versionar y asignar').first().json;\nreturn [{ json: {\n  numero: op.numero, version: v.version, cliente: op.cliente, evento: op.evento || '', archivo: op.archivo,\n  estado: 'Publicada', motivos: '', fecha: new Date().toISOString(),\n} }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "g3",
+      "name": "Guardar OP publicada",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3740,
+        -260
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OP"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -796,6 +848,28 @@
         [
           {
             "node": "Guardar tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar tareas": {
+      "main": [
+        [
+          {
+            "node": "Fila OP publicada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fila OP publicada": {
+      "main": [
+        [
+          {
+            "node": "Guardar OP publicada",
             "type": "main",
             "index": 0
           }

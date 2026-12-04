@@ -89,6 +89,8 @@ n = [
     codigo("c1", "Versionar y asignar", [2860, -120], "versionar.js"),
     codigo("f2", "Filas de tareas", [3080, -260], "filas_tareas.js"),
     agregar("g2", "Guardar tareas", [3300, -260], "Tareas"),
+    {**codigo("o3", "Fila OP publicada", [3520, -260], "fila_op.js"), "executeOnce": True},
+    agregar("g3", "Guardar OP publicada", [3740, -260], "OP"),
     si("i3", "¿El área tiene jefe?", [3080, 0], "={{ !!$json.correo }}"),
     correo("m1", "Aviso al jefe de cada área", [3300, -20], "={{ $json.correo }}", "={{ $json.asunto }}", "={{ $json.mensaje }}"),
     correo("m2", "Avisar a Pauta: área sin jefe", [3300, 160], "={{ $('Configuración').first().json.cfg.correoPauta }}",
@@ -103,6 +105,7 @@ c = conecta([
     ("Leer líneas anteriores", "Leer reglas"), ("Leer reglas", "Leer catálogo"), ("Leer catálogo", "Leer usuarios"),
     ("Leer usuarios", "Filas de líneas"), ("Filas de líneas", "Guardar líneas"), ("Guardar líneas", "Versionar y asignar"),
     ("Versionar y asignar", "Filas de tareas"), ("Filas de tareas", "Guardar tareas"),
+    ("Guardar tareas", "Fila OP publicada"), ("Fila OP publicada", "Guardar OP publicada"),
     ("Versionar y asignar", "¿El área tiene jefe?"),
     ("¿El área tiene jefe?", "Aviso al jefe de cada área", 0), ("¿El área tiene jefe?", "Avisar a Pauta: área sin jefe", 1),
 ])
