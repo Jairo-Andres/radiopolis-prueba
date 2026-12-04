@@ -2,6 +2,14 @@
 
 Prueba técnica — Desarrollador IA. Todos los datos usados son ficticios (OP90001 y OP90002 de ejemplo).
 
+**Dónde está cada punto pedido**
+
+| Pedido | Dónde | Respuesta corta |
+|---|---|---|
+| **1. Planificación:** cómo entiendo el problema, preguntas, supuestos, prioridades | 1.1 problema · 1.2 OP de ejemplo · 1.3 preguntas · 1.4 supuestos · 1.5 prioridades · 1.6 riesgos | El evento no existe como entidad y nadie confirma qué recibió. Primero trazabilidad y lugar único; después IA. |
+| **2. Propuesta rápida:** qué funciona pronto, herramientas, límites | 2 herramientas · 2.1 qué cubre · 2.2 flujos (construidos y probados) · 2.3 plan de 2 semanas y **límites** | n8n + Drive + Sheets + Gmail + Gemini, ya funcionando con datos ficticios. Límite: Sheets no es base de datos ni da permisos por fila. |
+| **3. Largo plazo:** frontend, backend, base de datos con tablas, escalado, mantenimiento | 3.1 arquitectura por capa · 3.2 modelo de tablas · 3.2.1 roles · 3.3 escalado · 3.4 mantenimiento · 3.5 adopción | React + Supabase (PostgreSQL con RLS) + FastAPI para la IA; n8n solo para avisos. |
+
 ---
 
 ## 1. Planificación
@@ -221,6 +229,17 @@ flowchart TB
 - Los enlaces firmados evitan pedir cuentas, pero no identifican a quien los usa: en la aplicación cada acción va con el usuario autenticado por Google.
 - Las reglas línea → área y el catálogo funcionaron como datos editables: se migran tal cual a sus tablas.
 
+**Resumen por capa:**
+
+| Capa | Tecnología | Qué hace |
+|---|---|---|
+| Frontend | React + Vite en Vercel | Tablero, ficha del evento, vista por área, carga y revisión de OP. Es lo que muestra el prototipo. |
+| Autenticación | Supabase Auth con Google | Cada persona entra con su cuenta corporativa; su área y rol definen qué ve. |
+| Backend | FastAPI (Python) + cola de trabajos | Recibe el PDF, llama al LLM, valida sumas, compara versiones y deja la OP en borrador. |
+| Base de datos | PostgreSQL (Supabase) con RLS | Eventos, OP versionadas, líneas, tareas, acuses y auditoría. Oculta los pesos por rol desde la base. |
+| Archivos | Supabase Storage | PDF de OP, cotizaciones, órdenes y evidencias. |
+| Avisos | n8n + Gmail / Google Chat | Nueva versión, recordatorios y vencidos. Sin reglas de negocio. |
+
 **Decisiones:**
 - **React + Vite:** SPA sencilla para un uso interno, sin necesidad de SEO ni renderizado en servidor. Despliegue estático barato.
 - **Supabase (PostgreSQL):** permitido por las reglas, da autenticación con Google (todos tienen cuenta corporativa), **Row Level Security** para que los pesos solo los vean Comercial, Pauta y BTL desde la propia base de datos, almacenamiento de PDF y Realtime para el tablero. Evita construir login, permisos y archivos desde cero.
@@ -428,6 +447,18 @@ erDiagram
     timestamptz fecha
   }
 ```
+
+**Tablas y para qué sirve cada una:**
+
+| Grupo | Tablas | Para qué |
+|---|---|---|
+| Personas | `areas`, `usuarios` | Área, rol, si es jefe y si ve valores en pesos. |
+| Comercial | `clientes`, `agencias`, `eventos`, `evento_clientes` | El evento como entidad, con sus varios clientes. |
+| OP | `ops`, `op_versiones`, `op_lineas` | Cada OP, cada versión (inmutable) y sus líneas vendidas. |
+| Configuración | `productos`, `fichas_ejecucion`, `plantillas_tarea`, `reglas_area` | Qué se entrega por producto, qué área atiende cada línea y tareas por tipo de evento. |
+| Trabajo | `tareas`, `acuses`, `ejecuciones`, `evidencias`, `documentos` | Qué hace cada área, quién confirmó qué versión y la prueba de lo ejecutado. |
+| Comunicación | `comentarios`, `lecturas` | Hilo por evento en lugar de correos sueltos. |
+| Control | `auditoria` | Quién cambió qué y cuándo. |
 
 Notas clave:
 - **`op_versiones` es inmutable:** un ajuste crea una fila nueva. El diff entre versiones se calcula comparando sus `op_lineas`.
