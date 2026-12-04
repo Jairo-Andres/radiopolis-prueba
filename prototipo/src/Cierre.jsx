@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AREAS, cumplimiento, diasHasta, estadoArea, fecha, lineasEjecucion, opsDeArea } from './data.js'
-import { Estado, Icono, Modal } from './ui.jsx'
+import { Confirmar, Estado, Icono, Modal } from './ui.jsx'
 
 const urlDe = u => !u ? null : u.startsWith('blob:') ? u : `${import.meta.env.BASE_URL}${u}`
 const ESTADO_LINEA = { cumplido: ['lista', 'Cumplido'], parcial: ['proceso', 'Parcial'], sin: ['pendiente', 'Sin evidencia'] }
@@ -76,6 +76,45 @@ export function Informe({ ev, cerrar }) {
   )
 }
 
+// ---------- Ventana para cerrar (o reabrir) el evento ----------
+function ConfirmarCierre({ ev, lineas, pct, termino, cerrar, aceptar }) {
+  if (ev.cerrado) return (
+    <Confirmar titulo="Reabrir evento" sub={ev.nombre} icono="cambio" tono="pri" textoAceptar="Reabrir evento" aceptar={aceptar} cerrar={cerrar}>
+      <p>Lo cerró <b>{ev.cerrado.por}</b> el {fecha(ev.cerrado.en)}. Al reabrirlo, las áreas pueden volver a editar lo ejecutado y subir evidencias, y el informe vuelve a quedar como preliminar.</p>
+    </Confirmar>)
+
+  const sinEv = lineas.filter(x => !x.evidencias.length)
+  const areas = AREAS.filter(a => opsDeArea(ev, a).length).map(a => ({ a, e: estadoArea(ev, a) }))
+  const noListas = areas.filter(x => x.e.estado !== 'lista')
+  const faltan = diasHasta(ev.fin)
+  const checks = [
+    { ok: termino, titulo: termino ? 'El evento ya terminó' : 'El evento todavía no termina',
+      det: termino ? `Terminó el ${fecha(ev.fin)}.` : `Termina el ${fecha(ev.fin)} (${faltan === 0 ? 'hoy' : `faltan ${faltan} ${faltan === 1 ? 'día' : 'días'}`}).` },
+    { ok: !sinEv.length, titulo: `Evidencias: ${lineas.length - sinEv.length} de ${lineas.length} líneas`,
+      det: sinEv.length ? `Faltan: ${sinEv.map(x => x.l.formato.toLowerCase()).join(', ')}.` : 'Todas las líneas tienen soporte.' },
+    { ok: pct >= 100, titulo: `Ejecutado: ${pct} % de lo vendido`, det: pct >= 100 ? 'Se cumplió todo lo vendido.' : 'El informe mostrará la diferencia frente a lo vendido.' },
+    { ok: !noListas.length, titulo: `Áreas listas: ${areas.length - noListas.length} de ${areas.length}`,
+      det: noListas.length ? `Pendientes: ${noListas.map(x => x.a).join(', ')}.` : 'Todas confirmaron y completaron sus tareas.' },
+  ]
+  const avisos = checks.filter(c => !c.ok).length
+  return (
+    <Confirmar titulo="Cerrar evento" sub={ev.nombre} icono={avisos ? 'alerta' : 'check'} tono={avisos ? 'ambar' : 'verde'}
+      textoAceptar={avisos ? 'Cerrar de todas formas' : 'Cerrar evento'} tonoAceptar={avisos ? 'ambar' : 'primario'} aceptar={aceptar} cerrar={cerrar}>
+      <div className="cierre-resumen">
+        <b>{pct} %</b>
+        <div><span>ejecutado de lo vendido</span><Barra pct={pct} /></div>
+      </div>
+      <ul className="checklist">{checks.map(c => (
+        <li key={c.titulo} className={c.ok ? 'ok' : 'warn'}>
+          <span className="checklist-icono"><Icono n={c.ok ? 'check' : 'alerta'} s={13} /></span>
+          <div><b>{c.titulo}</b><span className="sub">{c.det}</span></div>
+        </li>))}</ul>
+      <p className={`confirmar-nota ${avisos ? 'ambar' : ''}`}>
+        {avisos ? `Hay ${avisos} ${avisos === 1 ? 'punto pendiente' : 'puntos pendientes'}. Puedes cerrar igual: quedará registrado en la auditoría.` : 'Todo está en orden.'}
+        {' '}Al cerrar se avisa a las áreas, se bloquea la edición y el informe queda como definitivo. Se puede reabrir.</p>
+    </Confirmar>)
+}
+
 // ---------- Pestaña "Ejecución" del evento ----------
 export default function Ejecucion({ ev, yo, dispatch }) {
   const [subir, setSubir] = useState(null) // { linea, archivo }
@@ -88,10 +127,7 @@ export default function Ejecucion({ ev, yo, dispatch }) {
   const puedeInforme = ['Comercial', 'Pauta'].includes(yo.area) || yo.rol === 'admin'
   const termino = diasHasta(ev.fin) < 0
 
-  const cerrar = () => {
-    const avisos = [!termino && `el evento termina el ${fecha(ev.fin)}`, sinEvidencia && `${sinEvidencia} líneas no tienen evidencia`].filter(Boolean)
-    if (!avisos.length || confirm(`Atención: ${avisos.join(' y ')}. ¿Cerrar de todas formas?`)) dispatch({ type: 'cerrarEvento', eventoId: ev.id })
-  }
+  const [confirmar, setConfirmar] = useState(false)
 
   if (!ev.ops.length) return <div className="caja vacio-doc"><Icono n="doc" s={24} /><b>Sin OP: no hay nada vendido que ejecutar todavía</b></div>
 
@@ -106,7 +142,7 @@ export default function Ejecucion({ ev, yo, dispatch }) {
         </div>
         <div className="re-acciones">
           {puedeInforme && <button className="btn primario" onClick={() => setInforme(true)}><Icono n="doc" s={14} />Informe para el cliente</button>}
-          {yo.area === 'Pauta' && <button className="btn" onClick={cerrar}><Icono n={ev.cerrado ? 'cambio' : 'check'} s={14} />{ev.cerrado ? 'Reabrir evento' : 'Cerrar evento'}</button>}
+          {yo.area === 'Pauta' && <button className="btn" onClick={() => setConfirmar(true)}><Icono n={ev.cerrado ? 'cambio' : 'check'} s={14} />{ev.cerrado ? 'Reabrir evento' : 'Cerrar evento'}</button>}
         </div>
       </div>
 
@@ -151,6 +187,7 @@ export default function Ejecucion({ ev, yo, dispatch }) {
       {subir && <SubirEvidencia {...subir} cerrar={() => setSubir(null)} guardar={evidencia => dispatch({ type: 'evidencia', eventoId: ev.id, key: subir.linea.key, evidencia })} />}
       {ver && <VerEvidencia x={ver} cerrar={() => setVer(null)} />}
       {informe && <Informe ev={ev} cerrar={() => setInforme(false)} />}
+      {confirmar && <ConfirmarCierre ev={ev} lineas={lineas} pct={pct} termino={termino} cerrar={() => setConfirmar(false)} aceptar={() => dispatch({ type: 'cerrarEvento', eventoId: ev.id })} />}
     </>
   )
 }

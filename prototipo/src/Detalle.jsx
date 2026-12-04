@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AREAS, PERMISOS, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
-import { Anillo, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
+import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
 import { MetaTarea } from './Plazos.jsx'
 import Ejecucion from './Cierre.jsx'
@@ -142,7 +142,6 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
 
       {tab === 'ops' && (ev.ops.length ? ev.ops.map(op => {
         const vs = op.versiones, ult = vs.at(-1)
-        const cambios = vs.length > 1 ? diffLineas(vs.at(-2).lineas, ult.lineas) : []
         return (
           <div key={op.numero} className="caja op">
             <div className="op-cab">
@@ -153,15 +152,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
             <div className="versiones"><span className="sub">Versiones:</span>
               {vs.map(v => <button key={v.v} className={v === ult ? 'on' : ''} onClick={() => verDoc({ kind: 'op', op, version: v })}><b>v{v.v}</b> · {fecha(v.fecha)}{v === ult ? ' · vigente' : ''}</button>)}
             </div>
-            {cambios.length > 0 && (
-              <div className="aviso"><Icono n="cambio" />
-                <div><b>Cambios frente a la versión {vs.at(-2).v}</b>
-                  <ul className="simple">{cambios.map((c, i) => <li key={i}>
-                    {c.tipo === 'nueva' && <>Se agregó <b>{c.l.formato.toLowerCase()}</b> → notificar a {areasDeLinea(c.l).join(' y ')}</>}
-                    {c.tipo === 'cambio' && <><b>{c.l.formato.toLowerCase()}</b> ({c.l.programa.toLowerCase()}): de {c.antes} a {c.l.cant}</>}
-                    {c.tipo === 'eliminada' && <>Se quitó <b>{c.l.formato.toLowerCase()}</b></>}
-                  </li>)}</ul></div>
-              </div>)}
+            {vs.length > 1 && <CambiosVersion de={vs.at(-2)} a={ult} miArea={yo.area} />}
             <Lineas lineas={ult.lineas} verValores={verValores} />
             <div className="op-pie">
               <span className="sub">Observaciones: {ult.nota}</span>

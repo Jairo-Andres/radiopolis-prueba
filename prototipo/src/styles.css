@@ -712,3 +712,70 @@ tr.clic:hover td { background: #fafbfc; }
 .check .tag { white-space: nowrap; }
 .fila-tarea .check { flex: 1 1 360px; }
 .fila-tarea .meta-tarea { margin-left: auto; }
+
+/* ---------- Ventana de confirmación (cerrar / reabrir evento) ---------- */
+.modal.confirmar { max-height: min(90vh, 720px); }
+.modal-cab h3:has(.confirmar-icono) { display: flex; align-items: center; gap: 10px; }
+.confirmar-icono { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--pri-bg); color: var(--pri); }
+.confirmar-icono.ambar { background: var(--amb-bg); color: var(--amb); }
+.confirmar-icono.verde { background: var(--ok-bg); color: var(--ok); }
+.confirmar-cuerpo { padding: 18px 20px; overflow: auto; font-size: 14px; display: flex; flex-direction: column; gap: 14px; }
+.confirmar-cuerpo p { margin: 0; line-height: 1.5; }
+.confirmar-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); background: var(--bg); }
+.btn.ambar { background: var(--amb); border-color: var(--amb); color: #fff; }
+.btn.ambar:hover { filter: brightness(1.08); }
+.cierre-resumen { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.cierre-resumen > b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cierre-resumen > div { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--tx2); }
+.cierre-resumen .barra { width: 100%; }
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.checklist li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.checklist-icono { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; }
+.checklist .ok .checklist-icono { background: var(--ok-bg); color: var(--ok); }
+.checklist .warn .checklist-icono { background: var(--amb-bg); color: var(--amb); }
+.confirmar-nota { font-size: 13px !important; padding: 10px 12px; border-radius: 10px; background: var(--pri-bg); color: #3730a3; }
+.confirmar-nota.ambar { background: var(--amb-bg); color: #78350f; border: 1px solid var(--amb-line); }
+
+/* ---------- Qué cambió entre versiones ---------- */
+.cambios { border: 1px solid var(--amb-line); border-radius: 12px; background: #fff; margin-bottom: 14px; overflow: hidden; }
+.cambios-cab { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--amb-bg); border-bottom: 1px solid var(--amb-line); }
+.cambios-cab > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cambios-cab b { color: #78350f; }
+.cambios-icono { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #fff; color: var(--amb); flex: none; border: 1px solid var(--amb-line); }
+.cambios .tabla { margin: 0; }
+.tabla-cambios { font-size: 13px; }
+.tabla-cambios td { vertical-align: middle; }
+.tabla-cambios td .sub { display: block; }
+.tabla-cambios .num { font-variant-numeric: tabular-nums; font-size: 15px; }
+.tabla-cambios .antes { color: var(--tx2); }
+.tabla-cambios .despues { font-weight: 700; }
+.tabla-cambios .flecha-cambio { color: var(--tx2); width: 1%; padding-inline: 0; text-align: center; }
+.tabla-cambios tr.quitado .antes { text-decoration: line-through; }
+.tabla-cambios tr.quitado b { text-decoration: line-through; color: var(--tx2); }
+.tabla-cambios tr.nuevo { background: #f0fdf4; }
+.tabla-cambios tr.quitado { background: #fef2f2; }
+.chip-cambio { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip-cambio.nuevo { background: #dcfce7; color: #166534; }
+.chip-cambio.sube { background: var(--pri-bg); color: var(--pri); }
+.chip-cambio.baja { background: var(--amb-bg); color: var(--amb); }
+.chip-cambio.quitado { background: #fee2e2; color: #b91c1c; }
+.cambios-nota { margin: 0; padding: 10px 14px; font-size: 13px; border-top: 1px solid var(--line); background: var(--bg); }
+
+@media (max-width: 760px) {
+  .modal-fondo:has(.modal.confirmar) { place-items: end stretch; }
+  .modal.confirmar { height: auto !important; max-height: 92vh; border-radius: 16px 16px 0 0; }
+  .confirmar-pie { flex-direction: column-reverse; }
+  .confirmar-pie .btn { width: 100%; justify-content: center; }
+  .cierre-resumen > b { font-size: 24px; }
+  /* La tabla de cambios pasa a tarjetas */
+  .tabla-cambios thead { display: none; }
+  .tabla-cambios, .tabla-cambios tbody { display: block; min-width: 0 !important; width: 100%; }
+  .tabla-cambios tr { display: grid; grid-template-columns: auto auto auto 1fr; align-items: center; gap: 4px 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .tabla-cambios td { border: 0 !important; padding: 0 !important; }
+  .tabla-cambios td:first-child { grid-column: 1 / -1; }
+  .tabla-cambios td:nth-child(5) { justify-self: end; }
+  .tabla-cambios td:last-child { grid-column: 1 / -1; }
+}
+.tag.tag-mia { background: var(--pri-bg); border-color: #c7d2fe; color: var(--pri); font-weight: 600; }

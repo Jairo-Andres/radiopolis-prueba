@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { areasDeLinea, fecha, pesos } from './data.js'
+import { areasDeLinea, diffLineas, fecha, pesos } from './data.js'
 
 const PATHS = {
   panel: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
@@ -63,7 +63,7 @@ export function Anillo({ valor, total }) {
   )
 }
 
-export function Modal({ titulo, sub, cerrar, children, ancho = 1000, alto }) {
+export function Modal({ titulo, sub, cerrar, children, ancho = 1000, alto, clase = '' }) {
   useEffect(() => {
     const tecla = e => e.key === 'Escape' && cerrar()
     document.addEventListener('keydown', tecla)
@@ -72,7 +72,7 @@ export function Modal({ titulo, sub, cerrar, children, ancho = 1000, alto }) {
   }, [])
   return (
     <div className="modal-fondo" onClick={cerrar}>
-      <div className="modal" role="dialog" aria-modal="true" style={{ width: `min(${ancho}px, 100%)`, height: alto }} onClick={e => e.stopPropagation()}>
+      <div className={`modal ${clase}`} role="dialog" aria-modal="true" style={{ width: `min(${ancho}px, 100%)`, height: alto }} onClick={e => e.stopPropagation()}>
         <div className="modal-cab">
           <div><h3>{titulo}</h3>{sub && <span className="sub">{sub}</span>}</div>
           <button className="btn" onClick={cerrar}><Icono n="cerrar" s={14} /><span className="txt-cerrar">Cerrar</span></button>
@@ -165,5 +165,58 @@ export function Visor({ doc, cerrar, verValores }) {
         )}
       </div>
     </Modal>
+  )
+}
+
+/* ---------- Ventana de confirmación con estilo (reemplaza confirm()) ---------- */
+export function Confirmar({ titulo, sub, icono = 'alerta', tono = 'pri', children, textoAceptar, tonoAceptar = 'primario', aceptar, cerrar }) {
+  return (
+    <Modal titulo={<><span className={`confirmar-icono ${tono}`}><Icono n={icono} s={18} /></span>{titulo}</>} sub={sub} cerrar={cerrar} ancho={560} alto="auto" clase="confirmar">
+      <div className="confirmar-cuerpo">{children}</div>
+      <div className="confirmar-pie">
+        <button className="btn" onClick={cerrar}>Cancelar</button>
+        <button className={`btn ${tonoAceptar}`} onClick={() => { aceptar(); cerrar() }}>{textoAceptar}</button>
+      </div>
+    </Modal>
+  )
+}
+
+/* ---------- Qué cambió entre dos versiones de una OP ---------- */
+const TIPO_CAMBIO = {
+  nueva: { label: 'Nuevo', cls: 'nuevo', icono: 'mas' },
+  sube: { label: 'Aumentó', cls: 'sube', icono: 'arriba' },
+  baja: { label: 'Disminuyó', cls: 'baja', icono: 'abajo' },
+  eliminada: { label: 'Se quitó', cls: 'quitado', icono: 'basura' },
+}
+export function CambiosVersion({ de, a, titulo, miArea }) {
+  const cambios = diffLineas(de.lineas, a.lineas).map(c => ({ ...c, k: c.tipo === 'cambio' ? (c.l.cant > c.antes ? 'sube' : 'baja') : c.tipo }))
+  if (!cambios.length) return null
+  const areas = [...new Set(cambios.flatMap(c => areasDeLinea(c.l)))]
+  return (
+    <div className="cambios">
+      <div className="cambios-cab">
+        <span className="cambios-icono"><Icono n="cambio" s={16} /></span>
+        <div><b>{titulo || `Qué cambió de la versión ${de.v} a la ${a.v}`}</b>
+          <span className="sub">v{de.v} del {fecha(de.fecha)} → v{a.v} del {fecha(a.fecha)} · {cambios.length} {cambios.length === 1 ? 'cambio' : 'cambios'} · se avisó a {areas.join(', ')}</span></div>
+      </div>
+      <div className="tabla"><table className="tabla-cambios">
+        <thead><tr><th>Producto</th><th className="num">v{de.v}</th><th></th><th className="num">v{a.v}</th><th>Cambio</th><th>Áreas que deben revisar</th></tr></thead>
+        <tbody>{cambios.map((c, i) => {
+          const t = TIPO_CAMBIO[c.k]
+          const antes = c.k === 'nueva' ? null : c.k === 'eliminada' ? c.l.cant : c.antes
+          const despues = c.k === 'eliminada' ? null : c.l.cant
+          return (
+            <tr key={i} className={t.cls}>
+              <td><b className="cap">{c.l.formato.toLowerCase()}</b><span className="sub">{c.l.medio} · <span className="cap">{c.l.programa.toLowerCase()}</span></span></td>
+              <td className="num antes">{antes ?? '—'}</td>
+              <td className="flecha-cambio">→</td>
+              <td className="num despues">{despues ?? '—'}</td>
+              <td><span className={`chip-cambio ${t.cls}`}><Icono n={t.icono} s={11} />{t.label}{c.k === 'sube' || c.k === 'baja' ? ` ${c.k === 'sube' ? '+' : '−'}${Math.abs(c.l.cant - c.antes)}` : ''}</span></td>
+              <td>{areasDeLinea(c.l).map(x => <span key={x} className={`tag ${x === miArea ? 'tag-mia' : ''}`}>{x === miArea ? `${x} (tú)` : x}</span>)}</td>
+            </tr>)
+        })}</tbody>
+      </table></div>
+      {a.nota && <p className="cambios-nota"><b>Observación de la OP:</b> {a.nota}</p>}
+    </div>
   )
 }

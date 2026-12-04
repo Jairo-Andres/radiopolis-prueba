@@ -1,5 +1,5 @@
 import { diasHasta, diffLineas, estadoArea, fecha, opsDeArea, tareasDeEvento } from './data.js'
-import { Cuenta, Estado, Icono } from './ui.jsx'
+import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { MetaTarea } from './Plazos.jsx'
 
 export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abrirEvento }) {
@@ -27,14 +27,12 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
             const vs = op.versiones, ult = vs.at(-1).v, vista = ev.acuses[area]?.[op.numero]
             const mias = tareasDeEvento(ev).filter(t => t.area === area && t.op === op.numero)
             const estado = vista === ult ? 'lista' : vista ? 'cambio' : 'pendiente'
-            const cambios = estado === 'cambio' ? diffLineas(vs.find(v => v.v === vista).lineas, vs.at(-1).lineas) : []
             return (
               <div key={op.numero} className={`tarea ${estado}`}>
                 <div className="tarea-info">
                   <b>{op.numero} · {op.cliente}</b>
                   <span className="sub">{op.descripcion}</span>
-                  {cambios.length > 0 && <div className="aviso compacto"><Icono n="cambio" s={14} /><div><b>Cambió desde la v{vista} que confirmaste:</b>
-                    <ul className="simple">{cambios.map((c, i) => <li key={i}>{c.tipo === 'nueva' ? `Se agregó ${c.l.formato.toLowerCase()}` : c.tipo === 'cambio' ? `${c.l.formato.toLowerCase()}: de ${c.antes} a ${c.l.cant}` : `Se quitó ${c.l.formato.toLowerCase()}`}</li>)}</ul></div></div>}
+                  {estado === 'cambio' && <CambiosVersion de={vs.find(v => v.v === vista)} a={vs.at(-1)} titulo={`Cambió desde la v${vista} que confirmaste`} miArea={area} />}
                   {mias.length > 0 && <>
                     <span className="etiqueta">Te toca {estado !== 'lista' && '(confirma primero el recibido)'}</span>
                     {mias.map(t => (
