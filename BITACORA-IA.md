@@ -36,8 +36,7 @@ La IA generó los flujos de n8n, pero varios fallaron al conectarlos con Google 
 | Gemini respondía 404 | El modelo propuesto (`gemini-2.5-flash`) ya no está disponible para cuentas nuevas | Modelo configurable en un solo nodo; se usa `gemini-3.5-flash-lite` |
 | Fórmulas del Tablero en `#ERROR!` | La hoja está en configuración regional española: separador `;`, no `,` | Fórmulas reescritas con `;` y `CHOOSECOLS` en vez de matrices `{a,b}` |
 | La OP aprobada sumaba 0 | La hoja devuelve "$ 2.340.000" con formato de moneda y el código esperaba un número | Parser que limpia símbolos y separadores de miles antes de sumar |
-| Error de sintaxis en un nodo | Al generar el JSON desde Python, un `
-` del código JavaScript se escribió como salto de línea real | Escape corregido en el generador y prueba del nodo por separado |
+| Error de sintaxis en un nodo | Al generar el JSON desde Python, un `\n` del código JavaScript se escribió como salto de línea real | Escape corregido en el generador y prueba del nodo por separado |
 | La pestaña `OP` quedaba vacía aunque todo funcionaba | Faltaba el paso que registra la OP publicada | Nodo que agrega la fila con estado *Publicada* |
 
 ## Decisiones técnicas y por qué
@@ -142,12 +141,11 @@ Probé cada regla de negocio con un caso que debía pasar y otro que debía fall
 | Cambiar la fecha límite de una tarea | Solo el jefe del área o Pauta; el cambio queda con autor y fecha |
 | Ficha técnica del producto | Solo la editan las áreas autorizadas o el administrador; el resto la ve en lectura |
 | Catálogo de productos (Admin) | Solo el administrador crea o borra productos; otros roles no ven la pantalla |
-| Publicar una nueva versión de OP | Se crea la versión siguiente sin borrar la anterior y se avisa solo a las áreas que tocan sus líneas |
+| Publicar una nueva versión de OP | Se crea la versión siguiente sin borrar la anterior y se avisa a Comercial y a las áreas que tocan sus líneas |
 | Área que confirmó una versión vieja | Se ve en Confirmaciones y el recordatorio pide revisar el cambio, no solo confirmar |
-| Subir evidencia | Solo quien tiene asignada la tarea o el jefe del área; avisa a Comercial y Pauta |
+| Subir evidencia | Pauta, el jefe de un área de la línea o quien tiene asignada la tarea; avisa a Comercial y Pauta |
 | Cerrar y reabrir el evento | Solo Pauta; cerrado, nadie edita lo ejecutado ni sube evidencias; reabrirlo lo devuelve a preliminar |
 | Conversación por evento y canal General | Los mensajes no leídos se cuentan por persona y se limpian al abrir el hilo |
 | Recargar la página | El estado se conserva (localStorage); "Reiniciar" vuelve a los datos de ejemplo |
 | Tema claro / oscuro | Respeta la preferencia del sistema y se recuerda entre visitas |
 | Corregir una lectura de la IA | La corrección queda en la auditoría con autor y detalle |
-| Acción no permitida forzada desde el estado | El store la ignora: los permisos se validan en la lógica, no solo ocultando botones |
