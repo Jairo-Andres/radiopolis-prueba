@@ -1,12 +1,13 @@
 // Estado de la demo en memoria. Cada acción deja registro en la auditoría,
 // como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
-import { PLANTILLAS_INICIALES, AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea , esJefe, puedeMarcar } from './data.js'
+import { CATALOGO_INICIAL, PUEDEN_FICHA, PLANTILLAS_INICIALES, AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea , esJefe, puedeMarcar } from './data.js'
 
 export const estadoInicial = {
   eventos: EVENTOS_INICIALES,
   usuarios: USUARIOS_INICIALES,
   reglas: REGLAS_INICIALES,
   plantillas: PLANTILLAS_INICIALES,
+  catalogo: CATALOGO_INICIAL,
   auditoria: AUDITORIA_INICIAL,
   notificaciones: NOTIFICACIONES_INICIALES,
   general: GENERAL_INICIAL,
@@ -22,7 +23,7 @@ export function cargarEstado() {
     if (!g?.eventos) return estadoInicial
     // Los PDF adjuntados (blob:) no sobreviven a un recargo
     return { ...estadoInicial, ...g, ultimoEvento: undefined,
-      eventos: g.eventos.map(e => ({ ...e, documentos: e.documentos.map(d => d.pdf?.startsWith('blob:') ? { ...d, pdf: null } : d),
+      eventos: g.eventos.map(e => ({ ...e, fichas: e.fichas || EVENTOS_INICIALES.find(x => x.id === e.id)?.fichas || {}, documentos: e.documentos.map(d => d.pdf?.startsWith('blob:') ? { ...d, pdf: null } : d),
         evidencias: Object.fromEntries(Object.entries(e.evidencias || {}).map(([k, xs]) => [k, xs.map(x => x.url?.startsWith('blob:') ? { ...x, url: null } : x)])) })) }
   } catch { return estadoInicial }
 }
@@ -61,6 +62,23 @@ export function reducer(s, a) {
       const n = editarEvento(s, a.eventoId, e => ({ ...e, acuses: { ...e.acuses, [yo.area]: { ...e.acuses[yo.area], [a.op]: a.v } },
         acuseFechas: { ...e.acuseFechas, [yo.area]: { ...e.acuseFechas?.[yo.area], [a.op]: ahora() } } }))
       return conAuditoria(n, yo.nombre, 'Confirmó recibido', `${a.op} v${a.v} · ${ev.nombre}`)
+    }
+
+    case 'ficha': {
+      if (!(yo.rol === 'admin' || PUEDEN_FICHA.includes(yo.area))) return s
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, fichas: { ...e.fichas, [a.key]: { texto: a.texto, por: yo.nombre, en: ahora() } } }))
+      return conAuditoria(n, yo.nombre, 'Editó ficha de ejecución', `${a.key} · ${ev.nombre}`)
+    }
+
+    case 'guardarProducto': {
+      const existe = s.catalogo.some(p => p.id === a.producto.id)
+      const catalogo = existe ? s.catalogo.map(p => p.id === a.producto.id ? a.producto : p) : [...s.catalogo, { ...a.producto, id: `p${Date.now()}` }]
+      return conAuditoria({ ...s, catalogo }, yo.nombre, existe ? 'Editó producto del catálogo' : 'Creó producto del catálogo', a.producto.nombre)
+    }
+
+    case 'borrarProducto': {
+      const p = s.catalogo.find(x => x.id === a.id)
+      return conAuditoria({ ...s, catalogo: s.catalogo.filter(x => x.id !== a.id) }, yo.nombre, 'Eliminó producto del catálogo', p?.nombre || '')
     }
 
     case 'tarea': {

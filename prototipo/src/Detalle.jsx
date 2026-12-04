@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FichaLinea } from './Ficha.jsx'
 import { puedeMarcar, AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
@@ -156,6 +157,9 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
             </div>
             {vs.length > 1 && <CambiosVersion de={vs.at(-2)} a={ult} miArea={yo.area} />}
             <Lineas lineas={ult.lineas} verValores={verValores} />
+            <div className="fichas"><h4><Icono n="tareas" s={14} />Qué hay que hacer en cada línea</h4>
+              <p className="sub">La OP dice qué se vendió; la ficha dice qué se entrega, lo específico de este cliente y qué prueba hay que dejar al cierre.</p>
+              {ult.lineas.map((l, i) => <FichaLinea key={i} ev={ev} k={`${op.numero}-${i}`} l={l} yo={yo} dispatch={dispatch} />)}</div>
             <div className="op-pie">
               <span className="sub">Observaciones: {ult.nota}</span>
               {verValores ? <b>Total neto {pesos(ult.lineas.reduce((s, l) => s + l.neto, 0))}</b>
@@ -214,6 +218,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                           {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op || 'tus OP'}</span>}
                           <MetaTarea ev={ev} t={t} usuarios={s.usuarios} yo={yo} dispatch={dispatch} />
                         </span>
+                        {t.linea && <FichaLinea compacta ev={ev} k={t.linea} l={t.l} yo={yo} dispatch={dispatch} />}
                       </div>)
                   })}
                 </div>)

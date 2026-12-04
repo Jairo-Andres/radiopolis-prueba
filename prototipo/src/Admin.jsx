@@ -1,6 +1,22 @@
 import { useState } from 'react'
-import { AREAS, AREAS_CON_VALORES, PERMISOS, PLAZOS, QUE_HACE, areasDeLinea, esJefe, iniciales } from './data.js'
+import { AREAS, AREAS_CON_VALORES, PERMISOS, PLAZOS, QUE_HACE, areasDeLinea, esJefe, iniciales, productoDe } from './data.js'
 import { Confirmar, Icono, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
+
+function FormProducto({ inicial, cerrar, guardar }) {
+  const [p, setP] = useState(inicial)
+  const set = (k, v) => setP({ ...p, [k]: v })
+  const ok = p.contiene.trim() && p.nombre.trim() && p.entrega.trim() && p.prueba.trim()
+  return (
+    <Modal titulo={<><Icono n="tareas" />{inicial.id ? 'Editar producto' : 'Nuevo producto'}</>} sub="Qué implica vender este formato y qué prueba se deja al cierre." cerrar={cerrar} ancho={560}>
+      <div className="form">
+        <label>Formato de la OP contiene<input value={p.contiene} onChange={e => set('contiene', e.target.value.toUpperCase())} placeholder="Ej.: REEL" /></label>
+        <label>Nombre<input value={p.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej.: Reel" /></label>
+        <label>Qué se entrega<textarea rows="3" value={p.entrega} onChange={e => set('entrega', e.target.value)} /></label>
+        <label>Prueba al cierre<input value={p.prueba} onChange={e => set('prueba', e.target.value)} placeholder="Ej.: link y captura de métricas" /></label>
+        <div className="acciones"><button className="btn primario" disabled={!ok} onClick={() => { guardar({ ...p, contiene: p.contiene.trim(), nombre: p.nombre.trim() }); cerrar() }}>Guardar producto</button><button className="btn" onClick={cerrar}>Cancelar</button></div>
+      </div>
+    </Modal>)
+}
 
 const VACIO_U = { nombre: '', email: '', area: 'Pauta', rol: 'usuario', activo: true, jefe: false }
 
@@ -99,7 +115,9 @@ export default function Admin({ estado, dispatch }) {
   const [borrar, setBorrar] = useState(null)
   const [editP, setEditP] = useState(null) // { clave, plantilla }
   const [borrarP, setBorrarP] = useState(null)
-  const { plantillas } = estado
+  const { plantillas, catalogo } = estado
+  const [editC, setEditC] = useState(null)
+  const [borrarC, setBorrarC] = useState(null)
   const { usuarios, reglas, auditoria } = estado
   const lineasPrueba = [...new Map(estado.eventos.flatMap(e => e.ops.flatMap(o => o.versiones.at(-1).lineas))
     .map(l => [`${l.medio}|${l.programa}|${l.formato}`, l])).values()]
@@ -113,7 +131,7 @@ export default function Admin({ estado, dispatch }) {
   return (
     <>
       <div className="tabs">
-        {[['usuarios', `Usuarios · ${usuarios.length}`], ['areas', 'Áreas y permisos'], ['reglas', `Reglas de asignación · ${reglas.length}`], ['plantillas', 'Plantillas por tipo'], ['auditoria', `Auditoría · ${auditoria.length}`]].map(([k, t]) =>
+        {[['usuarios', `Usuarios · ${usuarios.length}`], ['areas', 'Áreas y permisos'], ['reglas', `Reglas de asignación · ${reglas.length}`], ['plantillas', 'Plantillas por tipo'], ['catalogo', `Catálogo de productos · ${catalogo.length}`], ['auditoria', `Auditoría · ${auditoria.length}`]].map(([k, t]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
       </div>
 
@@ -182,6 +200,36 @@ export default function Admin({ estado, dispatch }) {
                 <div>{areas.length ? areas.map(a => <span key={a} className="tag">{a}</span>) : <span className="tag falta">Sin regla: nadie la recibe</span>}</div></li>
             })}</ul>
           </aside>
+        </div>)}
+
+      {tab === 'catalogo' && (
+        <div className="columnas">
+          <div className="caja">
+            <div className="caja-cab"><p className="sub">La OP dice qué se vendió, no qué hay que hacer. El catálogo define, para cada formato, qué se entrega y qué prueba se deja al cierre. El detalle de cada cliente (copy, horarios, medidas) lo completan Comercial o Pauta en la ficha de cada línea.</p>
+              <button className="btn primario" onClick={() => setEditC({ contiene: '', nombre: '', entrega: '', prueba: '' })}><Icono n="mas" s={14} />Nuevo producto</button></div>
+            <div className="tabla"><table>
+              <thead><tr><th>Formato contiene</th><th>Qué se entrega</th><th>Prueba al cierre</th><th></th></tr></thead>
+              <tbody>{catalogo.map(p => (
+                <tr key={p.id}>
+                  <td><b>{p.nombre}</b><span className="sub">“{p.contiene}”</span></td>
+                  <td>{p.entrega}</td><td>{p.prueba}</td>
+                  <td className="num acciones-fila"><button className="btn chico" onClick={() => setEditC(p)}>Editar</button>
+                    <button className="icono-btn rojo" title="Eliminar" onClick={() => setBorrarC(p)}><Icono n="basura" s={14} /></button></td>
+                </tr>))}</tbody>
+            </table></div>
+          </div>
+          <aside className="caja">
+            <h3>Vista previa con las OP reales</h3>
+            <p className="sub">Qué producto del catálogo le corresponde a cada línea cargada.</p>
+            <ul className="preview">{lineasPrueba.map((l, i) => {
+              const p = productoDe(l)
+              return <li key={i}><span className="cap">{l.formato.toLowerCase()}</span><span className="sub">{l.medio} · {l.programa.toLowerCase()}</span>
+                <div>{p ? <span className="tag">{p.nombre}</span> : <span className="tag falta">Sin producto: nadie sabe qué entregar</span>}</div></li>
+            })}</ul>
+          </aside>
+          {editC && <FormProducto inicial={editC} cerrar={() => setEditC(null)} guardar={producto => dispatch({ type: 'guardarProducto', producto })} />}
+          {borrarC && <Confirmar titulo="Eliminar producto" icono="basura" tono="ambar" textoAceptar="Eliminar producto" tonoAceptar="ambar" cerrar={() => setBorrarC(null)} aceptar={() => { dispatch({ type: 'borrarProducto', id: borrarC.id }); setBorrarC(null) }}>
+            <p>Las líneas con formato “{borrarC.contiene}” quedan sin qué entregar ni prueba definida hasta que otro producto las cubra.</p></Confirmar>}
         </div>)}
 
       {tab === 'plantillas' && (

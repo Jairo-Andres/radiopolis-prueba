@@ -43,6 +43,24 @@ export const configurarPlantillas = p => { plantillasActivas = p }
 export const plantillaDe = tipo => plantillasActivas[tipo]
 export const tiposEvento = () => [...Object.entries(plantillasActivas).map(([k, p]) => [k, p.nombre]), ['otro', 'Otro (sin plantilla)']]
 
+// Catálogo de productos: qué implica vender cada formato y qué prueba deja (supuesto: validar con Pauta y cada área).
+// Se compara con el formato de la línea de la OP; gana el primero que coincide.
+export const CATALOGO_INICIAL = [
+  { id: 'p1', contiene: 'EN VIVO', nombre: 'Transmisión en vivo', entrega: 'Transmisión desde el sitio con la marca del cliente en pantalla y mención al inicio y al cierre.', prueba: 'Link de la transmisión grabada y captura de espectadores' },
+  { id: 'p2', contiene: 'BTL', nombre: 'Activación BTL', entrega: 'Montaje del espacio de la marca según el plano aprobado, personal de activación y desmontaje.', prueba: 'Fotos del montaje armado y del público en el espacio' },
+  { id: 'p3', contiene: 'PROMO', nombre: 'Promo', entrega: 'Pieza de la emisora que anuncia el evento con la marca, emitida según la pauta.', prueba: 'Certificado de emisión con fechas y horas' },
+  { id: 'p4', contiene: 'CUÑA', nombre: 'Cuña', entrega: 'Comercial grabado del cliente, emitido según la pauta y su duración.', prueba: 'Certificado de emisión con fechas y horas' },
+  { id: 'p5', contiene: 'MENCION', nombre: 'Mención', entrega: 'El locutor lee al aire el texto aprobado por el cliente, dentro del programa vendido.', prueba: 'Certificado de emisión y audio de muestra' },
+  { id: 'p6', contiene: 'REEL', nombre: 'Reel', entrega: 'Video vertical publicado en las redes de la emisora, con la marca y el copy aprobados.', prueba: 'Link de la publicación y captura de métricas a 48 h' },
+  { id: 'p7', contiene: 'VIDEO', nombre: 'Video en redes', entrega: 'Video publicado en la red vendida con la marca y el copy aprobados.', prueba: 'Link de la publicación y captura de métricas a 48 h' },
+  { id: 'p8', contiene: 'WHATSAPP', nombre: 'Masivo de WhatsApp', entrega: 'Mensaje aprobado enviado a la comunidad en la fecha acordada.', prueba: 'Reporte de envío con número de entregados' },
+]
+let catalogoActivo = CATALOGO_INICIAL
+export const configurarCatalogo = c => { catalogoActivo = c || CATALOGO_INICIAL }
+export const productoDe = l => catalogoActivo.find(p => p.contiene && l.formato.toUpperCase().includes(p.contiene.toUpperCase()))
+// Quién escribe el detalle del cliente en la ficha de cada línea
+export const PUEDEN_FICHA = ['Comercial', 'Pauta']
+
 // Jefe de área: asigna responsables y ajusta fechas límite de su área. Los demás solo marcan sus tareas.
 export const esJefe = u => !!u && u.jefe !== false
 // Marca una tarea quien la tiene asignada o el jefe de su área
@@ -157,6 +175,10 @@ export const EVENTOS_INICIALES = [
           C('Mensaje masivo a comunidades de WhatsApp el jueves 11', ['Digital'])] },
     ],
     acuses: { Comercial: { OP90001: 2, OP90002: 1 }, Pauta: { OP90001: 2, OP90002: 1 }, BTL: { OP90001: 2 }, Técnica: { OP90001: 1 }, Radio: { OP90001: 2 }, Digital: {} },
+    fichas: {
+      'OP90001-4': { texto: 'Reel 1 antes del evento (invitación) y reel 2 el sábado con la marca en la zona de comidas. Copy lo aprueba la agencia 2 días antes.', por: 'Ejecutivo Comercial 1', en: '2027-03-08 11:00' },
+      'OP90002-4': { texto: 'Stand de 3x3 m junto a la tarima, degustación de bebidas de 12 a 6 p. m. Según la cotización BTL: carpa, 2 neveras y 4 impulsadoras.', por: 'Ejecutivo Comercial 1', en: '2027-03-11 08:30' },
+    },
     hechas: { 'OP90001-0-Pauta': H('Analista de Pauta', '2027-03-06 10:00'), 'OP90001-1-Pauta': H('Analista de Pauta', '2027-03-06 10:05'), 'OP90001-2-Pauta': H('Analista de Pauta', '2027-03-10 16:00'),
       'OP90001-0-Radio': H('Programador de Radio', '2027-03-07 09:30'), 'OP90001-1-Radio': H('Programador de Radio', '2027-03-07 09:40'), 'OP90001-6-BTL': H('Productor BTL', '2027-03-11 09:00') },
     acuseFechas: { Comercial: { OP90001: '2027-03-10 16:00', OP90002: '2027-03-11 07:55' }, Pauta: { OP90001: '2027-03-10 15:03', OP90002: '2027-03-11 08:02' },
@@ -205,7 +227,7 @@ export const EVENTOS_INICIALES = [
       versiones: [{ v: 1, fecha: '2027-03-08', publicada: '10:00', pdf: 'docs/OP90020-v1.pdf', nota: '08 MAR legalización de la propuesta PW90020.', lineas: [L('MARCA DIGITAL', 'REDES SOCIALES', 'REEL', null, 3, 3000000, .4, .15)] }] }],
     documentos: [],
     acuses: { Comercial: {}, Pauta: { OP90020: 1 }, BTL: {}, Técnica: {}, Radio: {}, Digital: {} },
-    hechas: {}, acuseFechas: { Pauta: { OP90020: '2027-03-08 10:00' } }, limites: {}, responsables: {}, ejecutado: {}, evidencias: {},
+    fichas: {}, hechas: {}, acuseFechas: { Pauta: { OP90020: '2027-03-08 10:00' } }, limites: {}, responsables: {}, ejecutado: {}, evidencias: {},
     comentarios: [],
   },
 ]
@@ -248,7 +270,7 @@ export function tareasDeEvento(ev) {
   for (const op of ev.ops) {
     op.versiones.at(-1).lineas.forEach((l, i) => {
       for (const area of areasDeLinea(l)) {
-        t.push({ id: `${op.numero}-${i}-${area}`, area, op: op.numero,
+        t.push({ id: `${op.numero}-${i}-${area}`, area, op: op.numero, linea: `${op.numero}-${i}`, l,
           desc: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cant.toLocaleString('es-CO')}${l.dur ? ` (${l.dur} s)` : ''}` })
       }
     })

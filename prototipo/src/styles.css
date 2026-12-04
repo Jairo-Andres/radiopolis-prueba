@@ -921,3 +921,22 @@ tr.dudosa td { background: var(--amb-bg); }
 .editor-tareas input { flex: 1; min-width: 0; }
 .form .check .sub { display: block; font-weight: 400; }
 .check:has(input:disabled):not(.hecha) { opacity: .6; cursor: not-allowed; }
+
+/* Ficha de ejecución por línea de OP */
+.fichas { margin-top: 16px; display: grid; gap: 10px; }
+.fichas h4 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ficha { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg2); }
+.ficha-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.ficha-cuerpo { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.ficha-cuerpo dt { color: var(--tx2); font-weight: 600; }
+.ficha-cuerpo dd { margin: 0; }
+.ficha .enlace { background: none; border: 0; color: var(--pri); cursor: pointer; padding: 0 0 0 6px; font: inherit; text-decoration: underline; }
+.ficha .falta-texto { font-style: italic; }
+.ficha-editar textarea { width: 100%; box-sizing: border-box; }
+.ficha-editar .acciones { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.fila-tarea { flex-wrap: wrap; }
+.ficha.compacta { flex-basis: 100%; padding: 4px 10px; font-size: 12px; background: transparent; border-style: dashed; }
+.ficha.compacta summary { cursor: pointer; display: flex; align-items: center; gap: 5px; color: var(--tx2); }
+.ficha.compacta[open] .ficha-cuerpo { margin-top: 6px; }
+.prueba-esperada { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+@media (max-width: 640px) { .ficha-cuerpo { grid-template-columns: 1fr; } }

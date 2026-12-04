@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, cumplimiento, diasHasta, estadoArea, fecha, lineasEjecucion, opsDeArea } from './data.js'
+import { AREAS, cumplimiento, diasHasta, estadoArea, fecha, lineasEjecucion, opsDeArea, productoDe } from './data.js'
 import { Confirmar, Estado, Icono, Modal } from './ui.jsx'
 
 const urlDe = u => !u ? null : u.startsWith('blob:') ? u : `${import.meta.env.BASE_URL}${u}`
@@ -157,6 +157,7 @@ export default function Ejecucion({ ev, yo, dispatch }) {
                   <div className="le-info">
                     <b className="cap">{x.l.formato.toLowerCase()}</b><span className="sub">{x.l.medio} · {x.l.programa.toLowerCase()}</span>
                     <div>{x.areas.map(a => <span key={a} className="tag">{a}</span>)}<span className={`badge ${cls}`}>{txt}</span></div>
+                    {productoDe(x.l) && <span className="sub prueba-esperada"><Icono n="check" s={11} /> Prueba esperada: {productoDe(x.l).prueba.toLowerCase()}</span>}
                   </div>
                   <div className="le-avance">
                     <span className="sub">Ejecutado</span>

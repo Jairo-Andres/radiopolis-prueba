@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, configurarPlantillas, configurarReglas, plantillaDe, tiposEvento, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, configurarPlantillas, configurarCatalogo, configurarReglas, plantillaDe, tiposEvento, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Confirmar, Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
@@ -47,6 +47,7 @@ export default function App() {
   useEffect(() => { guardarEstado(s) }, [s])
   configurarReglas(s.reglas)
   configurarPlantillas(s.plantillas)
+  configurarCatalogo(s.catalogo)
   const yo = s.usuarios.find(u => u.id === s.usuarioId && u.activo) || s.usuarios.find(u => u.activo)
   const esAdmin = yo.rol === 'admin'
   // Comercial, Pauta y BTL pueden ver valores; BTL los tiene ocultos por defecto porque no los necesita para producir

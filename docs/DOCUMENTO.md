@@ -209,6 +209,8 @@ erDiagram
   REGLAS_AREA }o--|| AREAS : asigna
   PLANTILLAS_TAREA }o--|| AREAS : asigna
   PLANTILLAS_TAREA ||--o{ TAREAS : genera
+  PRODUCTOS ||--o{ OP_LINEAS : describe
+  OP_LINEAS ||--o| FICHAS_EJECUCION : detalla
 
   AREAS {
     int id PK
@@ -281,6 +283,20 @@ erDiagram
     int cantidad
     numeric tarifa
     numeric valor_neto
+  }
+  PRODUCTOS {
+    int id PK
+    text formato_contiene
+    text nombre
+    text entrega
+    text prueba_requerida
+  }
+  FICHAS_EJECUCION {
+    int id PK
+    int op_linea_id FK
+    text detalle_cliente
+    int autor_id FK
+    timestamptz actualizada
   }
   PLANTILLAS_TAREA {
     int id PK
