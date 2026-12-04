@@ -138,3 +138,16 @@ Probé cada regla de negocio con un caso que debía pasar y otro que debía fall
 | Lectura de IA con baja confianza | No se puede publicar hasta corregir; la suma avisa si no cuadra |
 | Celular, tablet y PC | Menú, tablas y visor de documentos usables en pantallas pequeñas |
 | Diagramas Mermaid del documento | Se dibujan sin errores en GitHub |
+| Asignar una tarea a un auxiliar | Solo el jefe de esa área; otro jefe o un auxiliar no ven la opción |
+| Cambiar la fecha límite de una tarea | Solo el jefe del área o Pauta; el cambio queda con autor y fecha |
+| Ficha técnica del producto | Solo la editan las áreas autorizadas o el administrador; el resto la ve en lectura |
+| Catálogo de productos (Admin) | Solo el administrador crea o borra productos; otros roles no ven la pantalla |
+| Publicar una nueva versión de OP | Se crea la versión siguiente sin borrar la anterior y se avisa solo a las áreas que tocan sus líneas |
+| Área que confirmó una versión vieja | Se ve en Confirmaciones y el recordatorio pide revisar el cambio, no solo confirmar |
+| Subir evidencia | Solo quien tiene asignada la tarea o el jefe del área; avisa a Comercial y Pauta |
+| Cerrar y reabrir el evento | Solo Pauta; cerrado, nadie edita lo ejecutado ni sube evidencias; reabrirlo lo devuelve a preliminar |
+| Conversación por evento y canal General | Los mensajes no leídos se cuentan por persona y se limpian al abrir el hilo |
+| Recargar la página | El estado se conserva (localStorage); "Reiniciar" vuelve a los datos de ejemplo |
+| Tema claro / oscuro | Respeta la preferencia del sistema y se recuerda entre visitas |
+| Corregir una lectura de la IA | La corrección queda en la auditoría con autor y detalle |
+| Acción no permitida forzada desde el estado | El store la ignora: los permisos se validan en la lógica, no solo ocultando botones |
