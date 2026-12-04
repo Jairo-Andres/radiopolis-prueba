@@ -53,6 +53,25 @@ La IA aceleró la escritura de código y documentos; el criterio de diseño, las
 | Humano en el circuito para lo dudoso (*Por revisar* → `Borradores` → *Aprobada*) | Reintentar con el modelo hasta que cuadre | Reintentar esconde el error; Pauta conoce la OP y corrige en minutos. Cada corrección queda registrada y sirve para medir y mejorar el prompt. |
 | Modelo configurable en un solo nodo | Modelo fijo en cada flujo | El modelo propuesto se retiró durante el proyecto (punto de la tabla anterior); cambiarlo debe ser un dato, no un despliegue. |
 
+### Arquitectura de largo plazo
+
+| Decisión | Alternativa descartada | Por qué |
+|---|---|---|
+| Supabase (PostgreSQL + Auth con Google + Storage + Realtime) | Construir login, permisos y archivos desde cero; base NoSQL | Todos tienen cuenta corporativa de Google; RLS aplica los permisos en la base; el modelo es relacional (evento → OP → versión → línea → tarea) y necesita integridad referencial. |
+| Backend FastAPI separado solo para ingesta e IA | Toda la lógica en el frontend o en n8n | La extracción es la parte con lógica real (LLM, sumas, diff de versiones); en Python se prueba con pytest y se versiona como código. |
+| Cola de trabajos asíncrona con reintentos (tabla `trabajos`) | Llamar al LLM en la misma petición del usuario | El LLM es lento y puede fallar; el usuario sube el PDF y ve el borrador cuando está listo, sin bloquear ni perder archivos. |
+| n8n solo para avisos | Mantener las reglas de negocio en n8n | Las reglas escondidas en flujos no se prueban ni se revisan; los mensajes sí conviene cambiarlos sin desplegar. |
+| SPA React + Vite en Vercel | Next.js con renderizado en servidor | Uso interno sin SEO; despliegue estático barato y simple. |
+| Entrada desacoplada (PDF hoy, API del CRM mañana) | Acoplar el sistema al formato del PDF | Cuando exista API solo cambia la entrada; modelo y frontend quedan igual. |
+
+### Decisiones de datos
+
+- **Normalización con el evento al centro:** `eventos`, `evento_clientes`, `ops`, `op_versiones`, `op_lineas`. Responde la pregunta del negocio ("¿está listo el evento?") con una consulta, no leyendo PDF.
+- **Separar lo comercial de lo operativo:** valores en pesos solo en `op_lineas` y `op_versiones`, expuestos por vistas con RLS; las áreas leen una vista sin esas columnas.
+- **Guardar la extracción original (`jsonb`) junto al dato corregido:** permite medir cuánto corrige Pauta y no repetir llamadas al LLM.
+- **Trazabilidad como requisito, no como extra:** `confirmaciones` de recibido por versión, `auditoria` con triggers, `notificaciones` (a quién se avisó de qué) y `tarea_notas` (historial). Con eso se puede demostrar quién supo qué y cuándo, que era el problema del enunciado.
+- **Métricas como vistas SQL, no tablas nuevas:** tiempo de confirmación por área, OP que llegan tarde, tareas vencidas.
+
 ### Seguridad y control de acceso
 
 - **Enlaces firmados con HMAC-SHA256** (`op|versión|área|correo` y `tarea|id`) en vez de pedir cuentas a las áreas. Permite usar el correo que ya tienen sin crear usuarios; un enlace alterado responde 403 y, si cambia el jefe en `Usuarios`, el enlace del anterior deja de valer. Riesgo aceptado y documentado: un enlace reenviado lo usa otra persona; se cierra en el largo plazo con Google SSO.
@@ -74,6 +93,20 @@ La IA aceleró la escritura de código y documentos; el criterio de diseño, las
 - **Diagnóstico con datos de la ejecución.** Cada fallo de integración (404, 403, `#ERROR!`) se resolvió leyendo la respuesta real del servicio y no probando cambios al azar (ver la tabla de errores).
 - **Herramientas que la empresa ya tiene para la propuesta rápida.** n8n y Google Workspace permiten tener algo útil en dos semanas sin servidores nuevos; sus límites (Sheets no es base relacional, permisos por archivo) están escritos y son la razón de la arquitectura de largo plazo.
 - **Camino de migración pensado desde el inicio.** Las hojas `Reglas` y `Catalogo` se migran tal cual a tablas, y la lógica de extracción y validación pasa a FastAPI con pruebas; n8n queda solo para avisos.
+
+### Cómo mediría el éxito
+
+- Tiempo entre la publicación de una OP y el recibido de cada área (meta: el mismo día).
+- Porcentaje de OP que quedan *Por revisar* y campos más corregidos (calidad de la IA).
+- Tareas vencidas por evento y eventos que llegan con todas las áreas en "Lista".
+- Cero valores en pesos en correos o vistas de áreas operativas.
+
+### Qué haría con más tiempo
+
+- Pruebas automáticas de extracción con las OP de ejemplo como casos fijos (pytest) y de las reglas línea → área.
+- Llevar la cotización BTL y la orden del cliente al mismo pipeline para vigilar documentos faltantes.
+- Plantillas de tareas por tipo de evento en la propuesta rápida.
+- Migrar de Sheets a la base relacional con un script reproducible, validando conteos antes y después.
 
 ## Qué verifiqué a mano
 
