@@ -96,7 +96,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                   {yo.area === 'Pauta' && ['pendiente', 'cambio'].includes(e.estado) && a !== 'Pauta' && (
                     recordados.includes(a) ? <span className="sub"><Icono n="check" s={12} /> Recordatorio enviado</span>
                       : <button className="btn chico" onClick={() => { dispatch({ type: 'recordar', area: a, eventoId: ev.id, texto: e.texto }); setRecordados([...recordados, a]) }}><Icono n="campana" s={12} />Recordar</button>)}
-                  {a === yo.area && e.estado !== 'lista' && e.estado !== 'na' && <button className="btn chico primario" onClick={() => setTab('tareas')}>Ver lo que me toca</button>}
+                  {a === yo.area && e.estado !== 'lista' && e.estado !== 'na' && <button className="btn chico primario" onClick={() => setTab('tareas')}>{e.estado === 'proceso' ? 'Ver mis tareas' : 'Confirmar mi parte'}</button>}
                 </div>))}
             </div>
           </div>
@@ -171,30 +171,64 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
           </div>)
       }) : <div className="caja vacio-doc"><Icono n="doc" s={24} /><b>Este evento aún no tiene órdenes de pauta</b></div>)}
 
-      {tab === 'tareas' && (
-        <div className="caja">
-          <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. Cada área marca las suyas; Pauta puede ajustar fechas límite y responsables.</p>
-          {AREAS.map(a => {
-            const ts = tareas.filter(t => t.area === a)
-            if (!ts.length) return null
-            const mia = yo.area === a
-            return (
-              <div key={a} className="grupo-tareas">
-                <div className="grupo-cab"><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span>
-                  <span className="sub">{ts.filter(t => ev.hechas[t.id]).length} de {ts.length} hechas{mia ? ' · tu área' : ''}</span></div>
-                {ts.map(t => (
-                  <div key={t.id} className="fila-tarea">
-                    <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''} ${mia ? '' : 'solo-lectura'}`}>
-                      <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!mia} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
-                      <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
-                    </label>
-                    <MetaTarea ev={ev} t={t} usuarios={s.usuarios} editable={mia || yo.area === 'Pauta'} dispatch={dispatch} />
-                  </div>))}
-              </div>)
-          })}
-          {!tareas.length && <p className="sub">Sin tareas: el evento no tiene OP.</p>}
-        </div>
-      )}
+      {tab === 'tareas' && (() => {
+        const participa = yo.area && opsDeArea(ev, yo.area).length > 0
+        const misTareas = tareas.filter(t => t.area === yo.area)
+        const porConfirmar = participa ? pendientesDeArea(ev, yo.area).filter(p => p.op) : []
+        const orden = participa ? [yo.area, ...AREAS.filter(a => a !== yo.area)] : AREAS
+        const confirmada = t => ev.acuses[t.area]?.[t.op] === ev.ops.find(o => o.numero === t.op).versiones.at(-1).v
+        return <>
+          {participa && (
+            <div className={`caja tu-parte ${!porConfirmar.length && misTareas.every(t => ev.hechas[t.id]) ? 'caja-ok' : ''}`}>
+              <h3><Icono n="usuario" /> Lo que le toca a {yo.area}</h3>
+              {porConfirmar.length > 0 && <ul className="acciones-lista">{porConfirmar.map(p => (
+                <li key={p.op.numero} className={p.tipo}><div><b>{p.texto}</b><span className="sub">{p.op.cliente}</span></div>
+                  <div className="fila-btns">
+                    <button className="btn chico" onClick={() => verDoc({ kind: 'op', op: p.op, version: p.op.versiones.at(-1) })}>Ver OP</button>
+                    <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button>
+                  </div></li>))}</ul>}
+              {misTareas.length > 0
+                ? <p className="sub">{misTareas.filter(t => ev.hechas[t.id]).length} de {misTareas.length} tareas hechas. Las marcas abajo, en el grupo de tu área{porConfirmar.length ? ', después de confirmar el recibido de su OP' : ''}.</p>
+                : <p className="sub">{yo.area} no tiene tareas de producción en este evento: ninguna línea de la OP se le asigna. Su parte es {porConfirmar.length ? 'confirmar el recibido de las OP (arriba)' : 'solo estar al tanto; ya confirmó todo'}{yo.area === 'Comercial' ? ' y adjuntar la orden del cliente en Resumen → Documentos' : ''}.</p>}
+              {!porConfirmar.length && misTareas.length > 0 && misTareas.every(t => ev.hechas[t.id]) && <p className="ok-texto"><Icono n="check" s={14} /> Terminaste tu parte.</p>}
+            </div>)}
+
+          <div className="caja">
+            <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. <b>Cada área marca solo las suyas</b>; las de otras áreas aparecen para que veas cómo van. Pauta puede ajustar fechas límite y responsables.</p>
+            {orden.map(a => {
+              const ts = tareas.filter(t => t.area === a)
+              if (!ts.length) return null
+              const mia = yo.area === a
+              return (
+                <div key={a} className={`grupo-tareas ${mia ? 'mia' : 'ajena'}`}>
+                  <div className="grupo-cab"><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}
+                    {mia ? <span className="badge proceso">Tu área · puedes marcar</span> : <span className="sub solo-ver"><Icono n="candado" s={11} /> Solo {a} las marca</span>}</span>
+                    <span className="sub">{ts.filter(t => ev.hechas[t.id]).length} de {ts.length} hechas</span></div>
+                  {ts.map(t => {
+                    const hecha = !!ev.hechas[t.id], bloqueada = mia && !confirmada(t)
+                    return (
+                      <div key={t.id} className="fila-tarea">
+                        {mia
+                          ? <label className={`check ${hecha ? 'hecha' : ''}`}>
+                              <input type="checkbox" checked={hecha} disabled={bloqueada} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                              <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                            </label>
+                          : <div className={`check solo-lectura ${hecha ? 'hecha' : ''}`}>
+                              <span className={`estado-icono ${hecha ? 'ok' : ''}`}>{hecha && <Icono n="check" s={11} />}</span>
+                              <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                            </div>}
+                        <span className="meta-tarea">
+                          {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op}</span>}
+                          <MetaTarea ev={ev} t={t} usuarios={s.usuarios} editable={mia || yo.area === 'Pauta'} dispatch={dispatch} />
+                        </span>
+                      </div>)
+                  })}
+                </div>)
+            })}
+            {!tareas.length && <p className="sub">Sin tareas: el evento no tiene OP.</p>}
+          </div>
+        </>
+      })()}
 
       {tab === 'ejecucion' && <Ejecucion ev={ev} yo={yo} verDoc={verDoc} dispatch={dispatch} />}
 

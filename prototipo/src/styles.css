@@ -695,3 +695,20 @@ tr.clic:hover td { background: #fafbfc; }
   .re-acciones .btn { flex: 1; justify-content: center; }
 }
 
+
+/* Tareas: propias vs. de otras áreas */
+.grupo-tareas.mia { background: var(--pri-bg); border: 1px solid #c7d2fe; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+.grupo-tareas.mia + .grupo-tareas { border-top: 0; }
+.grupo-tareas .celda-area { flex-wrap: wrap; }
+.grupo-tareas .celda-area .badge { margin-left: 4px; }
+.solo-ver { display: inline-flex !important; align-items: center; gap: 4px; font-weight: 400; margin-left: 6px; }
+.grupo-tareas.ajena .check { color: var(--tx2); }
+.estado-icono { width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed #cbd5e1; flex: none; display: grid; place-items: center; }
+.estado-icono.ok { border: 0; background: var(--ok); color: #fff; }
+.check input:disabled { cursor: not-allowed; }
+.check.hecha .cap { text-decoration: line-through; color: var(--tx3); }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs button { white-space: nowrap; flex: none; }
+.check .tag { white-space: nowrap; }
+.fila-tarea .check { flex: 1 1 360px; }
+.fila-tarea .meta-tarea { margin-left: auto; }
