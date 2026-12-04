@@ -380,7 +380,10 @@ export const publicadaEn = v => `${v.fecha} ${v.publicada || '08:00'}`
 
 // Quién adjunta cada documento del evento (supuesto: validar)
 export const RESPONSABLE_DOC = { 'Cotización BTL': 'BTL', 'Orden del cliente': 'Comercial' }
-export const docsFaltantes = ev => ev.ops.length ? ['Cotización BTL', 'Orden del cliente'].filter(t => !ev.documentos.some(d => d.tipo === t)) : []
+// La cotización BTL solo hace falta si alguna línea de la OP le toca a BTL (un evento solo digital no la tiene)
+export const docsFaltantes = ev => !ev.ops.length ? [] : ['Cotización BTL', 'Orden del cliente']
+  .filter(t => t !== 'Cotización BTL' || opsDeArea(ev, 'BTL').length)
+  .filter(t => !ev.documentos.some(d => d.tipo === t))
 export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()
 
 // En el Festival (ya en montaje) casi todas las tareas de plantilla están hechas; falta la de Técnica

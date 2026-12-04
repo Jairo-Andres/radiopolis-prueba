@@ -66,6 +66,8 @@ Prioridad baja:
 - S5. "Lista" por área = acusó recibo de la última versión **y** completó sus tareas.
 - S6. La IA nunca publica sola: lo que extrae queda en borrador hasta que una persona de Pauta lo confirma.
 - S7. Los valores en pesos se ocultan por rol en el sistema, no solo en la interfaz.
+- S8. La **cotización BTL la adjunta BTL** (la produce y ve valores) y la **orden del cliente la adjunta Comercial** (es quien la recibe del cliente o la agencia). La cotización solo se exige si alguna línea de la OP le toca a BTL. *Pregunta para William: ¿la orden del cliente llega a Comercial o a Pauta?*
+- S9. El recibido de una OP lo confirma el **jefe de cada área**, en nombre del área; los miembros ven el estado pero no confirman.
 
 ### 1.5 Prioridades
 
