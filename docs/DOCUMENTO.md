@@ -199,28 +199,38 @@ flowchart TB
   subgraph Supabase
     AUTH[Auth<br/>Google Workspace SSO]
     DB[(PostgreSQL<br/>+ RLS por rol)]
-    ST[Storage<br/>PDF de OP y documentos]
+    ST[Storage<br/>PDF de OP, documentos<br/>y evidencias]
     RT[Realtime<br/>cambios en vivo]
   end
   subgraph Backend
-    API[FastAPI · Python<br/>ingesta y extracción]
-    Q[Cola de trabajos<br/>tabla jobs / pg]
-    LLM[LLM con salida<br/>estructurada]
+    API[FastAPI · Python<br/>ingesta, validación<br/>y comparación de versiones]
+    Q[Cola de trabajos<br/>tabla trabajos]
+    LLM[LLM con salida<br/>estructurada · Gemini]
   end
-  N8N[n8n<br/>notificaciones y recordatorios]
-  CHAT[Google Chat / Gmail]
+  subgraph Avisos
+    N8N[n8n<br/>avisos y revisión diaria 7:00]
+    CHAT[Gmail / Google Chat]
+  end
+  CRM[CRM<br/>API futura]
+  CI[GitHub Actions<br/>pruebas y despliegue]
 
   U1 & U2 --> FE
   FE --> AUTH
-  FE -->|supabase-js con RLS| DB
-  FE -->|subir PDF| ST
-  ST -->|evento de carga| API
+  FE -->|supabase-js con RLS:<br/>confirmar borrador, acuses, tareas| DB
+  FE -->|subir PDF y evidencias| ST
+  ST -->|archivo nuevo| API
+  CRM -.->|reemplaza el PDF| API
   API --> Q --> LLM
-  API -->|borrador de OP| DB
-  DB -->|webhook: nueva versión, tarea vencida| N8N
+  API -->|OP en borrador| DB
+  DB -->|webhook: nueva versión,<br/>OP por revisar| N8N
+  N8N -->|consulta vencidas y<br/>OP sin confirmar| DB
   N8N --> CHAT
+  CHAT -->|enlace a la ficha| FE
   DB --> RT --> FE
+  CI -.-> FE & API
 ```
+
+**Recorrido de una OP:** Pauta sube el PDF → FastAPI lo lee con el LLM, valida sumas y lo guarda como borrador → Pauta lo revisa y lo confirma en la interfaz → se crean la versión, las líneas y las tareas → n8n avisa a los jefes de las áreas con un enlace a la ficha del evento → cada jefe confirma el recibido y su equipo marca tareas con evidencia → el tablero se actualiza en vivo.
 
 **Qué se aprendió de la propuesta rápida y entra al diseño:**
 - La IA se equivoca de formas previsibles (tomó el total con impuestos en vez del subtotal neto): la validación de sumas y el estado *borrador* no son opcionales, y cada corrección de Pauta se guarda para medir y mejorar el prompt.
@@ -278,17 +288,27 @@ erDiagram
   PLANTILLAS_TAREA ||--o{ TAREAS : genera
   PRODUCTOS ||--o{ OP_LINEAS : describe
   OP_LINEAS ||--o| FICHAS_EJECUCION : detalla
+  TAREAS ||--o{ TAREA_NOTAS : historial
+  USUARIOS ||--o{ TAREA_NOTAS : escribe
+  TAREAS ||--o{ EVIDENCIAS : prueba
+  OP_VERSIONES ||--o{ NOTIFICACIONES : avisa
+  AREAS ||--o{ NOTIFICACIONES : recibe
+  OP_VERSIONES ||--o| TRABAJOS : extrae
+  USUARIOS ||--o{ DOCUMENTOS : sube
 
   AREAS {
     int id PK
     text nombre
     bool ve_valores
+    uuid jefe_id FK "quien confirma el recibido"
   }
   USUARIOS {
     uuid id PK
+    text nombre
     text email
     int area_id FK
     text rol
+    bool activo
   }
   CLIENTES {
     int id PK
@@ -336,8 +356,11 @@ erDiagram
     timestamptz publicada_en
     text estado
     text pdf_path
-    jsonb extraccion "incluye la confianza por campo"
+    date fecha_evento "leída por la IA"
+    jsonb extraccion "lo que leyó la IA, con confianza por campo"
     numeric confianza
+    text_arr motivos_revision "por qué quedó por revisar"
+    text huella "contenido de las líneas; evita versiones repetidas"
     uuid confirmada_por FK
   }
   OP_LINEAS {
@@ -399,7 +422,8 @@ erDiagram
   }
   EVIDENCIAS {
     int id PK
-    int ejecucion_id FK
+    int ejecucion_id FK "null si es de una tarea"
+    int tarea_id FK "null si es de una ejecución"
     uuid usuario_id FK
     text nombre
     text tipo "imagen o pdf"
@@ -410,14 +434,43 @@ erDiagram
   DOCUMENTOS {
     int id PK
     int evento_id FK
-    text tipo
+    text tipo "cotizacion_btl u orden_cliente"
     text path
     int version
+    uuid subido_por FK
+    timestamptz fecha
+  }
+  TAREA_NOTAS {
+    bigint id PK
+    int tarea_id FK
+    uuid usuario_id FK
+    text tipo "hecho, cambio o aclaracion"
+    text nota
+    bool marco_hecha
+    timestamptz fecha
+  }
+  NOTIFICACIONES {
+    bigint id PK
+    int op_version_id FK
+    int area_id FK
+    uuid destinatario_id FK
+    text canal "correo o chat"
+    text motivo "nueva version, recordatorio, vencida"
+    timestamptz enviada_en
+  }
+  TRABAJOS {
+    bigint id PK
+    int op_version_id FK
+    text estado "pendiente, procesando, listo, error"
+    int intentos
+    text error
+    timestamptz creado_en
   }
   REGLAS_AREA {
     int id PK
     text medio_patron
     text formato_patron
+    int prioridad
     int area_id FK
     text plantilla_tarea
   }
@@ -456,9 +509,9 @@ erDiagram
 | Comercial | `clientes`, `agencias`, `eventos`, `evento_clientes` | El evento como entidad, con sus varios clientes. |
 | OP | `ops`, `op_versiones`, `op_lineas` | Cada OP, cada versión (inmutable) y sus líneas vendidas. |
 | Configuración | `productos`, `fichas_ejecucion`, `plantillas_tarea`, `reglas_area` | Qué se entrega por producto, qué área atiende cada línea y tareas por tipo de evento. |
-| Trabajo | `tareas`, `acuses`, `ejecuciones`, `evidencias`, `documentos` | Qué hace cada área, quién confirmó qué versión y la prueba de lo ejecutado. |
+| Trabajo | `tareas`, `tarea_notas`, `acuses`, `ejecuciones`, `evidencias`, `documentos` | Qué hace cada área, su historial de notas, quién confirmó qué versión y la prueba de lo ejecutado. |
 | Comunicación | `comentarios`, `lecturas` | Hilo por evento en lugar de correos sueltos. |
-| Control | `auditoria` | Quién cambió qué y cuándo. |
+| Control | `auditoria`, `notificaciones`, `trabajos` | Quién cambió qué, a quién se avisó de cada versión y el estado de cada lectura con IA (reintentos y errores). |
 
 Notas clave:
 - **`op_versiones` es inmutable:** un ajuste crea una fila nueva. El diff entre versiones se calcula comparando sus `op_lineas`.
