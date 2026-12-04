@@ -4,7 +4,7 @@ import { Icono } from './ui.jsx'
 const fmtHoras = h => h == null ? '—' : h < 1 ? '< 1 h' : h < 48 ? `${Math.round(h)} h` : `${(h / 24).toFixed(1).replace('.', ',')} días`
 const prom = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
 
-// Indicadores calculados sobre acuses, tareas y ejecución.
+// Indicadores calculados sobre confirmaciones de recibido, tareas y ejecución.
 // En producción serían vistas SQL sobre ACUSES, TAREAS y AUDITORIA.
 export default function Metricas({ s, abrirEvento }) {
   const { eventos } = s

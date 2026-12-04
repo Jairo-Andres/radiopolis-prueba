@@ -27,7 +27,7 @@ El problema no es "leer un PDF". Son cuatro problemas encadenados:
 | Síntoma (enunciado) | Causa de fondo | Qué necesita la solución |
 |---|---|---|
 | No hay un lugar único | El **evento** no existe como entidad: solo aparece como texto en "Producto" y "Observaciones" de cada OP | Crear el evento como entidad y colgar de él OP, cotización BTL y orden del cliente |
-| No queda registro | La información se envía, pero no se confirma | Acuse de recibo por área y por **versión** |
+| No queda registro | La información se envía, pero no se confirma | Confirmación de recibido por área y por **versión** |
 | Llega tarde y cambia | La OP se emite cerca del evento y se ajusta después | Versionado de OP + diferencias + alerta a las áreas afectadas |
 | No hay seguimiento | No hay estado por área | Tareas por área con estado y un tablero de próximos eventos |
 
@@ -99,7 +99,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 | Se vincula una OP al evento equivocado | La IA sugiere el evento con su nivel de confianza; Pauta confirma |
 | Fuga de valores en pesos a áreas no autorizadas | Seguridad a nivel de fila/columna en la base de datos y notificaciones sin pesos |
 | Datos comerciales reales enviados al LLM | La capa gratuita de Gemini permite a Google usar el contenido para mejorar sus productos y que lo revisen personas; con OP reales se usa la modalidad de pago (proyecto con facturación activa) |
-| Las áreas no adoptan la herramienta | Avisar por los canales que ya usan (correo, Google Chat) y que el acuse sea un clic |
+| Las áreas no adoptan la herramienta | Avisar por los canales que ya usan (correo, Google Chat) y que la confirmación de recibido sea un clic |
 | Formato del PDF del CRM cambia | La extracción usa un LLM con esquema, no posiciones fijas; casos de prueba con OP de ejemplo |
 
 ---
@@ -163,7 +163,7 @@ flowchart LR
 
 Los seis flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
-**Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
+**Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró la confirmación de recibido a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
 **Hojas de Google Sheets (implementadas):** `Guía` (qué es cada pestaña y quién la edita), `Tablero` (con botón para reiniciar la demo), `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Confirmaciones`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área, si es jefe y si está activo), `Reglas`, `Catalogo`. En producción, `Lineas` y `Borradores` van en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
 
@@ -227,7 +227,7 @@ flowchart TB
 
   U1 & U2 & U3 --> FE
   FE --> AUTH
-  FE -->|supabase-js con RLS:<br/>consultas, acuses, tareas| DB
+  FE -->|supabase-js con RLS:<br/>consultas, confirmaciones, tareas| DB
   FE -->|confirmar borrador| API
   FE -->|subir PDF y evidencias| ST
   ST -->|archivo nuevo| API
@@ -258,7 +258,7 @@ flowchart TB
 | Frontend | React + Vite en Vercel | Tablero, ficha del evento, vista por área, carga y revisión de OP. Es lo que muestra el prototipo. |
 | Autenticación | Supabase Auth con Google | Cada persona entra con su cuenta corporativa; su área y rol definen qué ve. |
 | Backend | FastAPI (Python) + cola de trabajos | Recibe el PDF, llama al LLM, valida sumas, compara versiones y deja la OP en borrador. |
-| Base de datos | PostgreSQL (Supabase) con RLS | Eventos, OP versionadas, líneas, tareas, acuses y auditoría. Oculta los pesos por rol desde la base. |
+| Base de datos | PostgreSQL (Supabase) con RLS | Eventos, OP versionadas, líneas, tareas, confirmaciones de recibido (`confirmaciones`) y auditoría. Oculta los pesos por rol desde la base. |
 | Archivos | Supabase Storage | PDF de OP, cotizaciones, órdenes y evidencias. |
 | Avisos | n8n + Gmail / Google Chat | Nueva versión, recordatorios y vencidos. Sin reglas de negocio. |
 
@@ -536,20 +536,20 @@ erDiagram
 | Comercial | `clientes`, `agencias`, `eventos`, `evento_clientes` | El evento como entidad, con sus varios clientes. |
 | OP | `ops`, `op_versiones`, `op_lineas` | Cada OP, cada versión (inmutable) y sus líneas vendidas. |
 | Configuración | `productos`, `fichas_ejecucion`, `plantillas_tarea`, `reglas_area` | Qué se entrega por producto, qué área atiende cada línea y tareas por tipo de evento. |
-| Trabajo | `tareas`, `tarea_notas`, `acuses`, `ejecuciones`, `evidencias`, `documentos` | Qué hace cada área, su historial de notas, quién confirmó qué versión y la prueba de lo ejecutado. |
+| Trabajo | `tareas`, `tarea_notas`, `confirmaciones`, `ejecuciones`, `evidencias`, `documentos` | Qué hace cada área, su historial de notas, la confirmación de recibido (quién confirmó qué versión) y la prueba de lo ejecutado. |
 | Comunicación | `comentarios`, `lecturas` | Hilo por evento en lugar de correos sueltos. |
 | Control | `auditoria`, `notificaciones`, `trabajos` | Quién cambió qué, a quién se avisó de cada versión y el estado de cada lectura con IA (reintentos y errores). |
 
 Notas clave:
 - **`op_versiones` es inmutable:** un ajuste crea una fila nueva. El diff entre versiones se calcula comparando sus `op_lineas`.
-- **`acuses` apunta a una versión**, no a la OP: así se sabe si Técnica vio el ajuste del 8 de marzo o solo la versión original.
+- **`confirmaciones` (de recibido) apunta a una versión**, no a la OP: así se sabe si Técnica vio el ajuste del 8 de marzo o solo la versión original.
 - **Valores en pesos:** las columnas de valores de `op_lineas` (tarifa, totales, descuento, comisión) y de `op_versiones` (subtotales, impuestos, total) se exponen solo mediante una vista con RLS según `areas.ve_valores`. Las demás áreas consultan una vista sin esas columnas.
 - **`reglas_area`** hace configurable el mapeo línea → área (en la propuesta rápida, la hoja `Reglas`), editable por un administrador sin desplegar.
 - **`auditoria`** se llena con triggers de PostgreSQL.
 - **`tareas`** guarda quién la completó y cuándo (`completada_por`, `completada_en`), y `comentarios` reemplaza los correos sueltos: un hilo por evento y un canal **General** (`evento_id` nulo, donde publican Pauta y el administrador). Las `menciones` (@Área) notifican solo a esas áreas, `acuerdo` marca las decisiones que se muestran en el resumen del evento y `ref_tipo`/`ref_id` enlazan el mensaje a una OP o documento. `lecturas` guarda el último mensaje leído por usuario y hilo para calcular los no leídos.
 - **Plazos:** `tareas.fecha_limite` se calcula al crear la tarea con el plazo del área (Pauta 3 días antes del evento, Radio y Digital 1 día antes, BTL y Técnica el día del `montaje`) y se puede ajustar. Un job diario de n8n avisa por Google Chat de lo que vence mañana y de lo vencido.
 - **Ejecución:** `ejecuciones` registra cuánto se ejecutó de cada línea vendida y `evidencias` guarda certificados de emisión, capturas y fotos en Storage. Con eso se arma el informe de ejecución para el cliente (sin valores) y se cierra el evento (`cerrado_por`, `cerrado_en`).
-- **Métricas:** vistas SQL sobre `acuses` (horas entre `op_versiones.publicada_en` y el acuse), `tareas` (vencidas y hechas a tiempo) y `ejecuciones`. No necesitan tablas propias.
+- **Métricas:** vistas SQL sobre `confirmaciones` (horas entre `op_versiones.publicada_en` y la confirmación de recibido), `tareas` (vencidas y hechas a tiempo) y `ejecuciones`. No necesitan tablas propias.
 
 ### 3.2.1 Roles y permisos
 
@@ -586,5 +586,5 @@ El administrador no ve valores (mínimo privilegio): gestiona la plataforma, no 
 ### 3.5 Plan de adopción
 
 1. Semanas 1–2: propuesta rápida en n8n (ya construida y probada con datos ficticios), con pocas áreas piloto (Pauta, BTL, Técnica). Se mide cuánto tardan las áreas en confirmar y cuántas OP quedan *Por revisar*.
-2. Semanas 3–6: aplicación con eventos, OP versionadas, acuses y tablero; se migran los datos de Sheets y el código de extracción y validación de los nodos de n8n pasa a FastAPI con sus pruebas. n8n queda solo para avisos.
+2. Semanas 3–6: aplicación con eventos, OP versionadas, confirmaciones de recibido y tablero; se migran los datos de Sheets y el código de extracción y validación de los nodos de n8n pasa a FastAPI con sus pruebas. n8n queda solo para avisos.
 3. Después: extracción de cotización BTL, checklists por área, reportes post-evento.

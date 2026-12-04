@@ -82,7 +82,7 @@ La IA aceleró la escritura de código y documentos; el criterio de diseño, las
 
 ### Modelo de datos
 
-- **Versiones inmutables.** Un ajuste de OP crea una versión nueva y el acuse apunta a la versión, no a la OP: se puede demostrar si Técnica vio el ajuste del 8 de marzo o solo la original.
+- **Versiones inmutables.** Un ajuste de OP crea una versión nueva y la confirmación de recibido apunta a la versión, no a la OP: se puede demostrar si Técnica vio el ajuste del 8 de marzo o solo la original.
 - **El evento como entidad propia.** En las OP el evento solo aparece como texto; modelarlo como tabla (evento 1–N clientes, cliente 1–N OP) es lo que permite "un lugar único por evento".
 - **Reglas y catálogo como datos.** El mapeo línea → área y el catálogo (qué se entrega, qué prueba queda) son tablas editables por el administrador, no código: agregar un formato o un área no requiere desplegar.
 - **Idempotencia.** Una huella del contenido de las líneas evita que reprocesar el mismo PDF cree versiones y correos falsos (punto 6).
@@ -120,7 +120,7 @@ Probé cada regla de negocio con un caso que debía pasar y otro que debía fall
 | Correos a las áreas | Sin valores en pesos ni PDF original | Correcto |
 | Lectura con el total equivocado | OP *Por revisar*, borrador y aviso a Pauta | Correcto; luego se corrigió la instrucción |
 | Subir el mismo PDF otra vez | Se ignora, sin versión ni correos nuevos | Correcto tras la corrección del punto 6 |
-| Enlace de recibido válido / alterado | 200 y acuse a nombre del jefe / 403 | Correcto |
+| Enlace de recibido válido / alterado | 200 y confirmación registrada a nombre del jefe / 403 | Correcto |
 | Marcar tarea hecha sin evidencia / con foto | 400 / foto en Drive, `Tareas` y `Notas` actualizadas | Correcto |
 | Pauta pasa una OP a *Aprobada* | Se publica en menos de 5 minutos | OP90002 publicada con 4 tareas |
 | Revisión diaria | Correo por jefe con vencidas y OP sin confirmar, resumen a Pauta | 6 correos correctos |
