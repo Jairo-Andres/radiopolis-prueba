@@ -42,18 +42,66 @@ La IA generó los flujos de n8n, pero varios fallaron al conectarlos con Google 
 
 ## Decisiones técnicas y por qué
 
-- **Salida estructurada en vez de texto libre.** Gemini responde con `responseSchema` (JSON con tipos fijos) y una lista de dudas con confianza de 0 a 1. Sin esquema, cada respuesta habría que interpretarla y cualquier cambio de redacción rompería el flujo.
-- **La IA no decide: se valida.** Antes de publicar se comprueba que la suma de las líneas dé el subtotal neto, que haya evento y que ninguna duda tenga confianza menor a 0,8. El caso del total con impuestos (punto 5) mostró que el modelo puede devolver un JSON válido con un dato equivocado.
-- **Idempotencia.** Se calcula una huella con medio, programa, formato, duración, cantidad y valor de cada línea, ordenadas; si coincide con la última versión, el PDF se ignora. Así reprocesar un archivo no genera versiones ni correos falsos.
-- **Enlaces firmados con HMAC-SHA256.** El recibido y el avance de tareas usan enlaces sin inicio de sesión, firmados con un secreto (`op|versión|área|correo` y `tarea|id`). Un enlace alterado responde 403, y si el jefe cambia en `Usuarios` el enlace del anterior deja de valer. Su límite (un enlace reenviado lo usa otra persona) está documentado y se resuelve en la versión de largo plazo con Google SSO.
-- **Validación en el servidor, no solo en el formulario.** Marcar una tarea hecha sin evidencia se rechaza en n8n (400), aunque alguien arme la petición a mano.
-- **Mínimo privilegio con los pesos.** Los correos a las áreas no llevan valores ni el PDF original; en el largo plazo los oculta la base de datos con Row Level Security, no la interfaz.
-- **Código versionable.** El código de cada nodo vive en archivos `.js` en `n8n/codigo/` y un script de Python arma los JSON de los flujos. Los secretos e IDs reales van en `n8n/local/`, fuera de git.
-- **Versiones inmutables.** Una OP ajustada nunca sobrescribe la anterior: el acuse apunta a una versión, así se puede demostrar qué vio cada área y cuándo.
+La IA aceleró la escritura de código y documentos; el criterio de diseño, las prioridades y la validación fueron míos. Cada decisión se tomó comparando alternativas y aceptando un costo explícito.
+
+### Uso de la IA dentro de la solución
+
+| Decisión | Alternativa descartada | Por qué |
+|---|---|---|
+| Gemini con `responseSchema` (JSON tipado) y lista de dudas con confianza 0–1 | Pedir texto libre y parsearlo; parser por posiciones del PDF | El JSON tipado se valida en código y no se rompe si el modelo cambia la redacción. Un parser por posiciones falla con cualquier cambio de formato del CRM. |
+| La IA propone, una regla de negocio decide | Publicar lo que devuelva el modelo | Se publica solo si la suma de líneas = subtotal neto, hay evento y ninguna duda baja de 0,8. La prueba real lo justificó: el modelo devolvió un JSON válido con el total con impuestos (punto 5) y la validación lo frenó. |
+| Humano en el circuito para lo dudoso (*Por revisar* → `Borradores` → *Aprobada*) | Reintentar con el modelo hasta que cuadre | Reintentar esconde el error; Pauta conoce la OP y corrige en minutos. Cada corrección queda registrada y sirve para medir y mejorar el prompt. |
+| Modelo configurable en un solo nodo | Modelo fijo en cada flujo | El modelo propuesto se retiró durante el proyecto (punto de la tabla anterior); cambiarlo debe ser un dato, no un despliegue. |
+
+### Seguridad y control de acceso
+
+- **Enlaces firmados con HMAC-SHA256** (`op|versión|área|correo` y `tarea|id`) en vez de pedir cuentas a las áreas. Permite usar el correo que ya tienen sin crear usuarios; un enlace alterado responde 403 y, si cambia el jefe en `Usuarios`, el enlace del anterior deja de valer. Riesgo aceptado y documentado: un enlace reenviado lo usa otra persona; se cierra en el largo plazo con Google SSO.
+- **Validación del lado del servidor.** La regla "sin evidencia no se marca hecha" la aplica n8n (400), no el formulario: alguien que arme la petición a mano tampoco la salta.
+- **Mínimo privilegio con los valores en pesos.** Los correos no llevan valores ni el PDF original. En el largo plazo los oculta la base de datos con Row Level Security según el rol, porque ocultarlos solo en la interfaz no protege la API. El administrador tampoco ve valores: administra la plataforma, no el negocio.
+- **Responsabilidad clara por área.** Solo el jefe confirma el recibido y asigna tareas; un miembro marca solo lo que le asignaron. Así el registro "quién recibió qué versión" tiene un responsable, que era el problema de fondo del enunciado.
+- **Secretos fuera del repositorio.** IDs, secreto de firma y credenciales viven en `n8n/local/` (ignorado por git) y en el gestor de credenciales de n8n.
+
+### Modelo de datos
+
+- **Versiones inmutables.** Un ajuste de OP crea una versión nueva y el acuse apunta a la versión, no a la OP: se puede demostrar si Técnica vio el ajuste del 8 de marzo o solo la original.
+- **El evento como entidad propia.** En las OP el evento solo aparece como texto; modelarlo como tabla (evento 1–N clientes, cliente 1–N OP) es lo que permite "un lugar único por evento".
+- **Reglas y catálogo como datos.** El mapeo línea → área y el catálogo (qué se entrega, qué prueba queda) son tablas editables por el administrador, no código: agregar un formato o un área no requiere desplegar.
+- **Idempotencia.** Una huella del contenido de las líneas evita que reprocesar el mismo PDF cree versiones y correos falsos (punto 6).
+
+### Operación y mantenibilidad
+
+- **Código de los nodos versionado y generado.** n8n guarda el código dentro de un JSON difícil de revisar. Lo separé en archivos `.js` (`n8n/codigo/`) con un generador en Python que arma los cinco flujos y una plantilla de correo común: los cambios se revisan en git como cualquier código y una corrección se aplica en un solo lugar.
+- **Diagnóstico con datos de la ejecución.** Cada fallo de integración (404, 403, `#ERROR!`) se resolvió leyendo la respuesta real del servicio y no probando cambios al azar (ver la tabla de errores).
+- **Herramientas que la empresa ya tiene para la propuesta rápida.** n8n y Google Workspace permiten tener algo útil en dos semanas sin servidores nuevos; sus límites (Sheets no es base relacional, permisos por archivo) están escritos y son la razón de la arquitectura de largo plazo.
+- **Camino de migración pensado desde el inicio.** Las hojas `Reglas` y `Catalogo` se migran tal cual a tablas, y la lógica de extracción y validación pasa a FastAPI con pruebas; n8n queda solo para avisos.
 
 ## Qué verifiqué a mano
 
-- Cifras de las OP del prototipo contra los PDF de ejemplo.
-- Que al ver como Técnica, Radio o Digital no aparezcan valores en pesos.
-- Que confirmar el recibido cambie el estado del área en el tablero.
-- En n8n: el ciclo completo con una OP subida a Drive (tareas, correos sin pesos, tablero), enlace de recibido válido y alterado, y que una tarea no se pueda marcar hecha sin evidencia.
+Probé cada regla de negocio con un caso que debía pasar y otro que debía fallar, con datos ficticios.
+
+### Propuesta rápida (n8n con Drive, Sheets, Gmail y Gemini reales)
+
+| Caso | Esperado | Resultado |
+|---|---|---|
+| Subir `OP90001-v1.pdf` a "OP entrantes" | Tareas por área con fecha límite, fila en `OP`, un correo por jefe | 11 tareas en 5 áreas, fecha límite 2027-03-11, correos enviados |
+| Correos a las áreas | Sin valores en pesos ni PDF original | Correcto |
+| Lectura con el total equivocado | OP *Por revisar*, borrador y aviso a Pauta | Correcto; luego se corrigió la instrucción |
+| Subir el mismo PDF otra vez | Se ignora, sin versión ni correos nuevos | Correcto tras la corrección del punto 6 |
+| Enlace de recibido válido / alterado | 200 y acuse a nombre del jefe / 403 | Correcto |
+| Marcar tarea hecha sin evidencia / con foto | 400 / foto en Drive, `Tareas` y `Notas` actualizadas | Correcto |
+| Pauta pasa una OP a *Aprobada* | Se publica en menos de 5 minutos | OP90002 publicada con 4 tareas |
+| Revisión diaria | Correo por jefe con vencidas y OP sin confirmar, resumen a Pauta | 6 correos correctos |
+| Tablero | Estado por área calculado con fórmulas | Correcto tras ajustar el separador regional |
+
+### Prototipo
+
+| Caso | Esperado |
+|---|---|
+| Cifras de las OP | Coinciden con los PDF de ejemplo |
+| Ver como Técnica, Radio o Digital | No aparecen valores en pesos ni se abre el PDF original |
+| Miembro de área (auxiliar) | Solo marca las tareas que le asignó su jefe; no reasigna ni confirma OP |
+| Confirmar recibido | Solo el jefe; el área pasa a "Lista" cuando además termina sus tareas |
+| Desmarcar una tarea hecha | Pide confirmación y queda en la auditoría |
+| Lectura de IA con baja confianza | No se puede publicar hasta corregir; la suma avisa si no cuadra |
+| Celular, tablet y PC | Menú, tablas y visor de documentos usables en pantallas pequeñas |
+| Diagramas Mermaid del documento | Se dibujan sin errores en GitHub |
