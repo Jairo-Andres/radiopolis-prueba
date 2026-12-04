@@ -1,0 +1,998 @@
+{
+  "name": "Radiopolis · 6 Reiniciar demo",
+  "nodes": [
+    {
+      "id": "n6",
+      "name": "Nota n6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ],
+      "parameters": {
+        "content": "## 6 · Reiniciar la demo\nEl botón **Reiniciar demo** del Tablero abre una página de confirmación (enlace firmado). Al confirmar, vacía las pestañas de datos (OP, Lineas, Tareas, Confirmaciones, Borradores, Notas; deja los encabezados) y copia los PDF de la carpeta **Muestras demo** a **OP entrantes**, uno cada minuto y medio y primero las versiones 1, para que el flujo 1 los procese en orden. Al final deja avance de ejemplo (confirmaciones, responsables, fechas, tareas hechas y notas). Usuarios, Reglas y Catalogo no se tocan. Solo para el prototipo.",
+        "width": 520,
+        "height": 220
+      }
+    },
+    {
+      "id": "w6",
+      "name": "Abrir reinicio",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -80
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "radiopolis-reiniciar",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "radiopolis-reiniciar-get"
+    },
+    {
+      "id": "w7",
+      "name": "Confirmar reinicio",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        120
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "radiopolis-reiniciar",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "radiopolis-reiniciar-post"
+    },
+    {
+      "id": "cf6",
+      "name": "Configuración",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  evidenciaDemo: 'REEMPLAZAR_URL_EVIDENCIA_DEMO', // solo demo: enlace de evidencia que usa el avance de ejemplo (flujo 6)\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n  // Enlaces de los correos a la hoja. El gid de cada pestaña es el número que aparece en la URL al abrirla.\n  hoja: 'https://docs.google.com/spreadsheets/d/REEMPLAZAR_ID_DE_LA_HOJA/edit',\n  gid: { Tablero: 900, OP: 0, Tareas: 1396692329, Borradores: 901 },\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
+      }
+    },
+    {
+      "id": "k6",
+      "name": "Validar y armar página",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// usa: _correo.js\n// Reinicio de la demo. El enlace del Tablero (GET) solo muestra una página de confirmación;\n// el botón de esa página (POST) borra los datos y vuelve a dejar los PDF de muestra en \"OP entrantes\".\n// El enlace va firmado con el secreto: sin la firma correcta no se borra nada.\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst entrada = $('Configuración').first().json;\nconst t = (entrada.query || {}).t || '';\nconst firma = crypto.createHmac('sha256', cfg.secreto).update('reiniciar').digest('hex').slice(0, 32);\nconst pagina = (o) => correoHtml({ etiqueta: 'Demo', aviso: 'Página del prototipo de Radiopolis. Solo afecta los datos de ejemplo.', ...o });\n\nif (t !== firma) {\n  return [{ json: { accion: 'error', codigo: 403, html: pagina({ color: 'rojo', titulo: 'Enlace no válido',\n    subtitulo: 'Usa el botón “Reiniciar demo” del Tablero.' }) } }];\n}\nconst tablero = pestaña(cfg, 'Tablero');\nif (!entrada.body || entrada.body.confirmar !== 'si') {\n  const form = `<form method=\"POST\" action=\"?t=${t}\" style=\"margin:0\"><input type=\"hidden\" name=\"confirmar\" value=\"si\">` +\n    `<button type=\"submit\" style=\"background:#b91c1c;color:#fff;border:0;border-radius:8px;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer\">Sí, reiniciar la demo</button></form>`;\n  return [{ json: { accion: 'confirmar', codigo: 200, html: pagina({ color: 'ambar', titulo: '¿Reiniciar la demo?',\n    subtitulo: 'Se borran los datos de ejemplo y se vuelven a procesar las OP de muestra desde cero.',\n    secciones: [\n      seccion('Qué se borra', pasos(['Las pestañas OP, Lineas, Tareas, Confirmaciones, Borradores y Notas (quedan los encabezados).',\n        'No se tocan Usuarios, Reglas ni Catalogo, ni las evidencias ya subidas a Drive.'])),\n      seccion('Qué pasa después', pasos(['Las OP de muestra entran a “OP entrantes” una cada minuto y medio, en orden: primero las de versión 1, después OP90001 v2 (cambio de versión) y OP90030 (no cuadra: queda Por revisar).',\n        'En unos 8 minutos llegan otra vez los correos a cada jefe y el Tablero se llena solo.',\n        'Unos 3 minutos después se agrega avance de ejemplo: confirmaciones, responsables, tareas hechas con evidencia, una vencida, otras por vencer y notas.'])),\n      seccion('Confirmar', form),\n    ], pie: tablero ? enlace('Volver al Tablero', tablero) : '' }) } }];\n}\nreturn [{ json: { accion: 'reiniciar', codigo: 200, html: pagina({ color: 'verde', titulo: 'Demo reiniciada',\n  subtitulo: 'Los datos se borraron. Las OP de muestra se están cargando una cada minuto y medio. En unos 11 minutos queda todo, con avance de ejemplo.',\n  secciones: [seccion('Para seguirla', pasos(['Abre el Tablero: se va llenando a medida que entra cada OP.',\n    'Revisa tu correo: llega un aviso por área y OP, con los botones de confirmar recibido y reportar avance.',\n    'OP90030 queda Por revisar en la pestaña OP y sus líneas en Borradores.']))],\n  pie: tablero ? enlace('Ir al Tablero', tablero) : '' }) } }];\n"
+      }
+    },
+    {
+      "id": "o6",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.codigo }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "i6",
+      "name": "¿Reiniciar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ci6",
+              "leftValue": "={{ $('Validar y armar página').first().json.accion === 'reiniciar' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "v60",
+      "name": "Vaciar OP",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OP"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "v61",
+      "name": "Vaciar Lineas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Lineas"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "v62",
+      "name": "Vaciar Tareas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tareas"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "v63",
+      "name": "Vaciar Confirmaciones",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1700,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Confirmaciones"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "v64",
+      "name": "Vaciar Borradores",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1900,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Borradores"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "v65",
+      "name": "Vaciar Notas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2100,
+        0
+      ],
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notas"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "s6",
+      "name": "PDF de muestra",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2300,
+        0
+      ],
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "returnAll": true,
+        "queryString": "'REEMPLAZAR_ID_CARPETA_MUESTRAS' in parents and trashed = false and mimeType = 'application/pdf'",
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name"
+          ]
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive Radiopolis"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "o7",
+      "name": "Ordenar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const v = n => Number((String(n).match(/-v(\\d+)/i) || [0, 1])[1]);\nreturn $input.all().sort((a, b) => v(a.json.name) - v(b.json.name) || a.json.name.localeCompare(b.json.name));"
+      }
+    },
+    {
+      "id": "b6",
+      "name": "Uno por uno",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2700,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "c6",
+      "name": "Copiar a OP entrantes",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2920,
+        100
+      ],
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "name": "={{ $json.name }}",
+        "sameFolder": false,
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_CARPETA_OP_ENTRANTES"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "e6",
+      "name": "Esperar 90 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3140,
+        100
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 90,
+        "unit": "seconds"
+      },
+      "webhookId": "radiopolis-reiniciar-espera"
+    },
+    {
+      "id": "e7",
+      "name": "Esperar 3 min",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2920,
+        -160
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "minutes"
+      },
+      "webhookId": "radiopolis-reiniciar-espera-2"
+    },
+    {
+      "id": "d6t",
+      "name": "Leer tareas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3140,
+        -160
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tareas"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "d6u",
+      "name": "Leer usuarios",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        -160
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Usuarios"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "d6",
+      "name": "Datos de ejemplo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3580,
+        -160
+      ],
+      "parameters": {
+        "jsCode": "// Avance de ejemplo para la demo: después de que el flujo 1 vuelve a cargar las OP de muestra,\n// deja confirmaciones, responsables, fechas límite, tareas hechas con evidencia y notas,\n// para que se vean todos los casos (lista, en curso, vencida, por vencer, sin confirmar, versión vieja).\n// Las fechas se calculan desde hoy, así el Tablero y el resumen diario siempre muestran vencidas y próximas.\n// Si una tarea no existe (la IA leyó distinto una línea), simplemente se omite.\nconst cfg = $('Configuración').first().json.cfg;\nconst tareas = $('Leer tareas').all().map(i => i.json).filter(t => t.id);\nconst usuarios = $('Leer usuarios').all().map(i => i.json);\nconst ids = new Set(tareas.map(t => t.id));\nconst hoyBog = new Date(Date.now() - 5 * 3600e3);\nconst dia = n => new Date(hoyBog.getTime() + n * 86400e3).toISOString().slice(0, 10);\nconst ahora = new Date().toISOString();\nconst evidencia = cfg.evidenciaDemo && !cfg.evidenciaDemo.includes('REEMPLAZAR') ? cfg.evidenciaDemo : '';\nconst jefe = area => usuarios.find(u => u.area === area && String(u.jefe).toUpperCase() === 'SI') || {};\n\n// [id, estado, responsable, fecha límite (días desde hoy o null), tipo de nota, nota]\nconst avance = [\n  // OP90002: todas las áreas confirmaron y casi todo está hecho (evento casi listo)\n  ['OP90002-v1-L0-Pauta', 'Hecha', 'Analista de Pauta', null, 'Lo que se hizo', 'Promos programadas en la parrilla de Emisora A.'],\n  ['OP90002-v1-L1-Pauta', 'Hecha', 'Analista de Pauta', null, 'Lo que se hizo', 'Menciones programadas en el programa de la tarde.'],\n  ['OP90002-v1-L0-Radio', 'Hecha', 'Programador de Radio', null, 'Lo que se hizo', '30 promos emitidas; certificado adjunto.'],\n  ['OP90002-v1-L1-Radio', 'Hecha', 'Programador de Radio', null, 'Lo que se hizo', '15 menciones leídas al aire; audio de muestra adjunto.'],\n  ['OP90002-v1-L2-Digital', 'Hecha', 'Community Manager', null, 'Lo que se hizo', 'Video publicado en TikTok; captura de métricas a 48 h.'],\n  ['OP90002-v1-L3-Digital', 'En curso', 'Community Manager', 1, 'Lo que se hizo', 'Mensaje aprobado por el cliente; el envío sale mañana.'],\n  ['OP90002-v1-L4-BTL', 'Hecha', 'Productor BTL', null, 'Lo que se hizo', 'Stand montado según el plano; fotos con público.'],\n  ['OP90002-v1-L4-Técnica', 'Hecha', 'Auxiliar de Técnica', null, 'Lo que se hizo', 'Punto eléctrico del stand instalado y probado.'],\n  // OP90001 v2: cambio de versión; Digital solo confirmó la v1 y Técnica y BTL no han confirmado\n  ['OP90001-v2-L0-Pauta', 'Hecha', 'Analista de Pauta', null, 'Lo que se hizo', 'Promos de Emisora A programadas del 1 al 14.'],\n  ['OP90001-v2-L0-Radio', 'Hecha', 'Programador de Radio', null, 'Lo que se hizo', 'Promo grabada y programada en la parrilla.'],\n  ['OP90001-v2-L1-Radio', 'Pendiente', 'Programador de Radio', -2, '', ''],\n  ['OP90001-v2-L4-Digital', 'En curso', 'Community Manager', 2, 'Lo que se hizo', 'Primer reel publicado; el segundo sale el sábado.'],\n  ['OP90001-v2-L5-Técnica', 'En curso', 'Auxiliar de Técnica', 1, 'Cambio solicitado', 'Digital pide punto de red cableado para la transmisión; se reserva el kit de streaming.'],\n  // OP90003: recién llegada; Comercial y Pauta ya confirmaron; Pauta tiene una tarea vencida, Radio una por vencer\n  ['OP90003-v1-L0-Pauta', 'Pendiente', 'Analista de Pauta', -1, '', ''],\n  ['OP90003-v1-L0-Radio', 'Pendiente', 'Programador de Radio', 1, '', ''],\n];\nconst filasTareas = [], filasNotas = [];\nfor (const [id, estado, responsable, plazo, tipo, nota] of avance) {\n  if (!ids.has(id)) continue;\n  const t = tareas.find(x => x.id === id);\n  const fila = { id, estado, responsable, actualizada: ahora };\n  if (plazo !== null) fila.fecha_limite = dia(plazo);\n  if (nota) fila.nota = `${tipo}: ${nota} (${responsable})`;\n  if (estado === 'Hecha' && evidencia) fila.evidencia = evidencia;\n  filasTareas.push(fila);\n  if (nota) filasNotas.push({ tarea: id, op: t.op, version: t.version, area: t.area, por: responsable, tipo, nota,\n    evidencia: estado === 'Hecha' ? evidencia : '', marco_hecha: estado === 'Hecha' ? 'SI' : 'NO', fecha: ahora });\n}\n\n// [área, OP, versión confirmada]\nconst confirmaciones = [\n  ...['Comercial', 'Pauta', 'Radio', 'Digital', 'BTL', 'Técnica'].map(a => [a, 'OP90002', 1]),\n  ['Comercial', 'OP90001', 2], ['Pauta', 'OP90001', 2], ['Radio', 'OP90001', 2], ['Digital', 'OP90001', 1],\n  ['Comercial', 'OP90003', 1], ['Pauta', 'OP90003', 1],\n];\nconst existe = (op, v) => tareas.some(t => t.op === op && Number(t.version) >= v) || op === 'OP90001';\nconst filasConf = confirmaciones.filter(([, op, v]) => existe(op, v)).map(([area, op, version]) => ({\n  area, op, version, confirmo: jefe(area).nombre || area, correo: jefe(area).correo || '', fecha: ahora }));\n\nreturn [{ json: { tareas: filasTareas, notas: filasNotas, confirmaciones: filasConf } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d6a",
+      "name": "Filas: tareas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        -320
+      ],
+      "parameters": {
+        "jsCode": "return $json.tareas.map(json => ({ json }));"
+      }
+    },
+    {
+      "id": "d6b",
+      "name": "Actualizar tareas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4020,
+        -320
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tareas"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "d6c",
+      "name": "Filas: confirmaciones",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        -160
+      ],
+      "parameters": {
+        "jsCode": "return $json.confirmaciones.map(json => ({ json }));"
+      }
+    },
+    {
+      "id": "d6d",
+      "name": "Guardar confirmaciones",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4020,
+        -160
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Confirmaciones"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "d6e",
+      "name": "Filas: notas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $json.notas.map(json => ({ json }));"
+      }
+    },
+    {
+      "id": "d6f",
+      "name": "Guardar notas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4020,
+        0
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notas"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Abrir reinicio": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar reinicio": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuración": {
+      "main": [
+        [
+          {
+            "node": "Validar y armar página",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar y armar página": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder": {
+      "main": [
+        [
+          {
+            "node": "¿Reiniciar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reiniciar?": {
+      "main": [
+        [
+          {
+            "node": "Vaciar OP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar OP": {
+      "main": [
+        [
+          {
+            "node": "Vaciar Lineas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar Lineas": {
+      "main": [
+        [
+          {
+            "node": "Vaciar Tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar Tareas": {
+      "main": [
+        [
+          {
+            "node": "Vaciar Confirmaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar Confirmaciones": {
+      "main": [
+        [
+          {
+            "node": "Vaciar Borradores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar Borradores": {
+      "main": [
+        [
+          {
+            "node": "Vaciar Notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vaciar Notas": {
+      "main": [
+        [
+          {
+            "node": "PDF de muestra",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF de muestra": {
+      "main": [
+        [
+          {
+            "node": "Ordenar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ordenar": {
+      "main": [
+        [
+          {
+            "node": "Uno por uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uno por uno": {
+      "main": [
+        [
+          {
+            "node": "Esperar 3 min",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Copiar a OP entrantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copiar a OP entrantes": {
+      "main": [
+        [
+          {
+            "node": "Esperar 90 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 90 s": {
+      "main": [
+        [
+          {
+            "node": "Uno por uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 3 min": {
+      "main": [
+        [
+          {
+            "node": "Leer tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer tareas": {
+      "main": [
+        [
+          {
+            "node": "Leer usuarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer usuarios": {
+      "main": [
+        [
+          {
+            "node": "Datos de ejemplo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de ejemplo": {
+      "main": [
+        [
+          {
+            "node": "Filas: tareas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filas: confirmaciones",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filas: notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas: tareas": {
+      "main": [
+        [
+          {
+            "node": "Actualizar tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas: confirmaciones": {
+      "main": [
+        [
+          {
+            "node": "Guardar confirmaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas: notas": {
+      "main": [
+        [
+          {
+            "node": "Guardar notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota"
+  },
+  "pinData": {}
+}

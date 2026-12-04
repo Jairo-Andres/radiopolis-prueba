@@ -3,3 +3,4 @@ dist
 .venv
 # Copias configuradas con IDs reales y el secreto: no se suben
 n8n/local/
+prototipo/public/_correos/

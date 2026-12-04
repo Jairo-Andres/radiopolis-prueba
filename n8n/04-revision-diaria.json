@@ -11,7 +11,7 @@
         -340
       ],
       "parameters": {
-        "content": "## 4 · Revisión diaria (7:00 a. m.)\nMira solo la versión vigente de cada OP. A cada jefe le llega lo vencido, lo que vence en 2 días y las OP que su área no ha confirmado, con los enlaces para resolverlo. A Pauta le llega un resumen por área, las OP que esperan su revisión y las áreas sin jefe. Si no hay nada pendiente, no se envía nada.",
+        "content": "## 4 · Revisión diaria (7:00 a. m.)\nMira solo la versión vigente de cada OP. A cada jefe le llega lo vencido, lo que vence en 2 días y las OP que su área no ha confirmado, con los enlaces para resolverlo. Cada tarea pendiente trae su botón **Reportar avance**. A Pauta y a Comercial les llega un resumen con indicadores, avance por evento y por área, tareas vencidas y por vencer, confirmaciones faltantes, OP que esperan revisión y áreas sin jefe.",
         "width": 480,
         "height": 220
       }
@@ -45,7 +45,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  evidenciaDemo: 'REEMPLAZAR_URL_EVIDENCIA_DEMO', // solo demo: enlace de evidencia que usa el avance de ejemplo (flujo 6)\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n  // Enlaces de los correos a la hoja. El gid de cada pestaña es el número que aparece en la URL al abrirla.\n  hoja: 'https://docs.google.com/spreadsheets/d/REEMPLAZAR_ID_DE_LA_HOJA/edit',\n  gid: { Tablero: 900, OP: 0, Tareas: 1396692329, Borradores: 901 },\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
       }
     },
     {
@@ -69,7 +69,14 @@
           "mode": "name",
           "value": "Tareas"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -78,11 +85,14 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "r4a",
-      "name": "Leer acuses",
+      "name": "Leer confirmaciones",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
@@ -99,9 +109,16 @@
         "sheetName": {
           "__rl": true,
           "mode": "name",
-          "value": "Acuses"
+          "value": "Confirmaciones"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -110,7 +127,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "r4u",
@@ -133,7 +153,14 @@
           "mode": "name",
           "value": "Usuarios"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -142,7 +169,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "r4o",
@@ -165,7 +195,14 @@
           "mode": "name",
           "value": "OP"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -174,7 +211,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "rv",
@@ -186,7 +226,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Revisión diaria: por área, tareas vencidas o por vencer y OP sin confirmar (solo la versión vigente).\n// Un correo a cada jefe con algo pendiente y un resumen a Pauta.\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length > 1);\n// Fecha límite: se espera AAAA-MM-DD; también acepta DD/MM/AAAA si alguien la escribe así.\nconst fecha = v => { const s = String(v ?? '').trim(); const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s };\nconst tareas = filas('Leer tareas').map(t => ({ ...t, fecha_limite: fecha(t.fecha_limite) })), acuses = filas('Leer acuses'), usuarios = filas('Leer usuarios'), ops = filas('Leer OP');\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });\nconst en = (f, d) => { const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10) };\nconst firmar = s => crypto.createHmac('sha256', cfg.secreto).update(s).digest('hex').slice(0, 32);\n\nconst vigente = {};\nfor (const t of tareas) vigente[t.op] = Math.max(vigente[t.op] || 0, Number(t.version));\nconst actuales = tareas.filter(t => Number(t.version) === vigente[t.op]);\nconst areas = [...new Set(actuales.map(t => t.area))];\nconst salida = [], resumen = [];\nfor (const area of areas) {\n  const mias = actuales.filter(t => t.area === area && t.estado !== 'Hecha');\n  const vencidas = mias.filter(t => t.fecha_limite && t.fecha_limite < hoy);\n  const proximas = mias.filter(t => t.fecha_limite && t.fecha_limite >= hoy && t.fecha_limite <= en(hoy, 2));\n  const opsArea = [...new Set(actuales.filter(t => t.area === area).map(t => t.op))];\n  const sinAcuse = opsArea.filter(op => !acuses.some(a => a.area === area && a.op === op && Number(a.version) === vigente[op]));\n  resumen.push({ area, pendientes: mias.length, vencidas: vencidas.length, sinAcuse: sinAcuse.length });\n  if (!vencidas.length && !proximas.length && !sinAcuse.length) continue;\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) continue; // el resumen a Pauta lo muestra igual\n  const enlace = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;\n  const li = t => `<li>${t.tarea} · ${t.op} · límite ${t.fecha_limite}${t.responsable ? ` · ${t.responsable}` : ''} · <a href=\"${enlace(t)}\">reportar</a></li>`;\n  const recibido = op => `${cfg.urlRecibido}?op=${encodeURIComponent(op)}&v=${vigente[op]}&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firmar(`${op}|${vigente[op]}|${area}|${jefe.correo}`)}`;\n  salida.push({ json: { correo: jefe.correo,\n    asunto: `${area}: ${vencidas.length ? `${vencidas.length} tarea(s) vencida(s)` : sinAcuse.length ? `${sinAcuse.length} OP sin confirmar` : 'tareas por vencer'} · ${hoy}`,\n    mensaje: `<p>Hola, ${jefe.nombre}. Esto es lo pendiente de ${area} hoy (${hoy}):</p>` +\n      (vencidas.length ? `<p><b>Vencidas</b></p><ul>${vencidas.map(li).join('')}</ul>` : '') +\n      (proximas.length ? `<p><b>Vencen en los próximos 2 días</b></p><ul>${proximas.map(li).join('')}</ul>` : '') +\n      (sinAcuse.length ? `<p><b>OP sin confirmar</b></p><ul>${sinAcuse.map(op => `<li>${op} v${vigente[op]} · <a href=\"${recibido(op)}\">Confirmar recibido</a></li>`).join('')}</ul>` : '') } });\n}\nconst porRevisar = ops.filter(o => ['por revisar', 'aprobada'].includes(String(o.estado).trim().toLowerCase()));\nconst sinJefe = areas.filter(a => !usuarios.some(u => u.area === a && si(u.jefe) && si(u.activo)));\nif (resumen.some(r => r.vencidas || r.sinAcuse) || porRevisar.length || sinJefe.length) salida.push({ json: { correo: cfg.correoPauta,\n  asunto: `Resumen diario Radiopolis · ${hoy}`,\n  mensaje: `<p>Estado por área (versión vigente de cada OP):</p><table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\">` +\n    `<tr><th>Área</th><th>Pendientes</th><th>Vencidas</th><th>OP sin confirmar</th></tr>` +\n    resumen.map(r => `<tr><td>${r.area}</td><td>${r.pendientes}</td><td>${r.vencidas}</td><td>${r.sinAcuse}</td></tr>`).join('') + '</table>' +\n    (porRevisar.length ? `<p><b>OP esperando a Pauta:</b> ${porRevisar.map(o => `${o.numero || o.archivo} (${o.estado})`).join(', ')}</p>` : '') +\n    (sinJefe.length ? `<p><b>Áreas sin jefe activo:</b> ${sinJefe.join(', ')}. Nadie recibe sus avisos.</p>` : '') } });\nreturn salida;\n"
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// Revisión diaria: por área, tareas vencidas o por vencer y OP sin confirmar (solo la versión vigente).\n// Un correo a cada jefe con algo pendiente y un resumen a Pauta y a Comercial.\n// usa: _correo.js\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length > 1);\n// Fecha límite: se espera AAAA-MM-DD; también acepta DD/MM/AAAA si alguien la escribe así.\nconst fecha = v => { const s = String(v ?? '').trim(); const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s };\nconst tareas = filas('Leer tareas').map(t => ({ ...t, fecha_limite: fecha(t.fecha_limite) })), acuses = filas('Leer confirmaciones'), usuarios = filas('Leer usuarios'), ops = filas('Leer OP');\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });\nconst en = (f, d) => { const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10) };\nconst dias = f => Math.round((new Date(f + 'T12:00:00Z') - new Date(hoy + 'T12:00:00Z')) / 864e5);\nconst legible = f => { const d = new Date(`${f}T12:00:00`); return isNaN(d) ? esc(f) : d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }); };\nconst firmar = s => crypto.createHmac('sha256', cfg.secreto).update(s).digest('hex').slice(0, 32);\nconst enlaceT = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;\nconst pct = (a, b) => b ? Math.round(100 * a / b) : 100;\nconst barra = p => `<div style=\"background:#e2e8f0;border-radius:999px;height:8px;width:100%;min-width:70px\"><div style=\"background:${p === 100 ? '#15803d' : p >= 50 ? '#4338ca' : '#b45309'};height:8px;border-radius:999px;width:${p}%\"></div></div><div style=\"font-size:11px;color:#475569;margin-top:3px\">${p} %</div>`;\nconst kpi = (n, txt, c) => `<td align=\"center\" style=\"padding:10px 6px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\"><div style=\"font-size:22px;font-weight:800;color:${COLOR[c][0]}\">${n}</div><div style=\"font-size:11px;color:#64748b;margin-top:2px\">${txt}</div></td>`;\nconst kpis = lista => `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"6\" style=\"border-collapse:separate\"><tr>${lista.map(k => kpi(...k)).join('')}</tr></table>`;\n\nconst vigente = {};\nfor (const t of tareas) vigente[t.op] = Math.max(vigente[t.op] || 0, Number(t.version));\nconst actuales = tareas.filter(t => Number(t.version) === vigente[t.op]);\nconst opsVig = Object.keys(vigente);\n// Comercial vendió todas las OP: también confirma cada versión aunque no tenga tareas operativas.\nconst areas = [...new Set(actuales.map(t => t.area))].concat(opsVig.length ? ['Comercial'] : []).filter((a, i, x) => x.indexOf(a) === i);\nconst confirmo = (area, op) => acuses.some(a => a.area === area && a.op === op && Number(a.version) === vigente[op]);\nconst salida = [], resumen = [];\nfor (const area of areas) {\n  const todas = actuales.filter(t => t.area === area);\n  const mias = todas.filter(t => t.estado !== 'Hecha');\n  const vencidas = mias.filter(t => t.fecha_limite && t.fecha_limite < hoy);\n  const proximas = mias.filter(t => t.fecha_limite && t.fecha_limite >= hoy && t.fecha_limite <= en(hoy, 2));\n  const resto = mias.filter(t => !vencidas.includes(t) && !proximas.includes(t));\n  const opsArea = area === 'Comercial' ? opsVig : [...new Set(todas.map(t => t.op))];\n  const sinAcuse = opsArea.filter(op => !confirmo(area, op));\n  const sinResp = mias.filter(t => !String(t.responsable || '').trim()).length;\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  resumen.push({ area, total: todas.length, hechas: todas.length - mias.length, pendientes: mias.length, vencidas: vencidas.length, proximas: proximas.length, sinAcuse, sinResp, jefe });\n  if (!vencidas.length && !proximas.length && !sinAcuse.length) continue;\n  if (!jefe) continue; // el resumen a Pauta lo muestra igual\n  const card = c => t => tarjeta(esc(t.tarea), dato('OP', `${esc(t.op)} &middot; ${esc(t.evento)}`) +\n    dato('Fecha límite', t.fecha_limite ? `${legible(t.fecha_limite)}${t.fecha_limite < hoy ? ` ${chip(`hace ${-dias(t.fecha_limite)} día(s)`, 'rojo')}` : ''}` : '') +\n    dato('Estado', esc(t.estado || 'Pendiente')) + dato('Responsable', esc(t.responsable) || '<i>Sin asignar</i>') +\n    `<div style=\"margin-top:10px\">${boton(t.fecha_limite < hoy ? 'Reportar avance o subir evidencia' : 'Reportar avance', enlaceT(t), c === 'rojo' ? 'rojo' : 'azul')}</div>`, c);\n  const recibido = op => `${cfg.urlRecibido}?op=${encodeURIComponent(op)}&v=${vigente[op]}&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firmar(`${op}|${vigente[op]}|${area}|${jefe.correo}`)}`;\n  const evento = op => (actuales.find(t => t.op === op) || {}).evento || '';\n  const partes = [vencidas.length && `${vencidas.length} vencida(s)`, proximas.length && `${proximas.length} por vencer`, sinAcuse.length && `${sinAcuse.length} OP sin confirmar`].filter(Boolean);\n  const avance = pct(todas.length - mias.length, todas.length);\n  salida.push({ json: { correo: jefe.correo,\n    asunto: `${area}: ${vencidas.length ? `${vencidas.length} tarea(s) vencida(s)` : sinAcuse.length ? `${sinAcuse.length} OP sin confirmar` : 'tareas por vencer'} · ${hoy}`,\n    mensaje: correoHtml({\n      etiqueta: vencidas.length ? 'Atención' : 'Recordatorio', color: vencidas.length ? 'rojo' : 'ambar',\n      titulo: `Pendientes de ${esc(area)} hoy`,\n      subtitulo: `Hola, ${esc(jefe.nombre)}. ${partes.join(' &middot; ')} (${hoy}).`,\n      accion: (todas.length ? kpis([[`${avance} %`, 'avance', avance === 100 ? 'verde' : 'azul'], [mias.length, 'pendientes', 'ambar'], [vencidas.length, 'vencidas', vencidas.length ? 'rojo' : 'gris'], [sinResp, 'sin responsable', sinResp ? 'ambar' : 'gris']]) : '') +\n        (pestaña(cfg, 'Tareas') ? `<div style=\"margin-top:12px\">${boton('Abrir pestaña Tareas', pestaña(cfg, 'Tareas'), vencidas.length ? 'rojo' : 'ambar')}</div>` : ''),\n      secciones: [\n        sinAcuse.length && seccion(`OP sin confirmar (${sinAcuse.length})`, sinAcuse.map(op =>\n          tarjeta(`${esc(op)} &middot; v${vigente[op]}`, dato('Evento', esc(evento(op))) + `<div style=\"margin-top:10px\">${boton('Confirmar recibido', recibido(op))}</div>`, 'azul')).join(''), 'azul'),\n        vencidas.length && seccion(`Vencidas (${vencidas.length})`, vencidas.map(card('rojo')).join(''), 'rojo'),\n        proximas.length && seccion(`Vencen en los próximos 2 días (${proximas.length})`, proximas.map(card('ambar')).join(''), 'ambar'),\n        resto.length && seccion(`Otras pendientes (${resto.length})`, resto.map(card('gris')).join('')),\n      ],\n      pie: 'Cada botón <b>Reportar avance</b> abre el formulario de esa tarea: ahí se deja la nota, se sube la evidencia y se marca como hecha. Si una fecha límite no aplica, cámbiala en la pestaña Tareas (formato AAAA-MM-DD).',\n    }) } });\n}\n\n// Resumen general para Pauta y Comercial.\nconst porRevisar = ops.filter(o => ['por revisar', 'aprobada'].includes(String(o.estado).trim().toLowerCase()));\nconst sinJefe = resumen.filter(r => !r.jefe).map(r => r.area);\nconst num = (n, c) => n ? `<b style=\"color:${COLOR[c][0]}\">${n}</b>` : '0';\nconst estadoArea = r => r.vencidas || r.sinAcuse.length ? chip('Atención', 'rojo') : r.pendientes ? chip('En curso', 'ambar') : chip('Lista', 'verde');\nconst total = actuales.length, hechas = actuales.filter(t => t.estado === 'Hecha').length;\nconst vencidasAll = actuales.filter(t => t.estado !== 'Hecha' && t.fecha_limite && t.fecha_limite < hoy).sort((a, b) => a.fecha_limite.localeCompare(b.fecha_limite));\nconst proximasAll = actuales.filter(t => t.estado !== 'Hecha' && t.fecha_limite && t.fecha_limite >= hoy && t.fecha_limite <= en(hoy, 2));\nconst faltanConf = resumen.flatMap(r => r.sinAcuse.map(op => ({ area: r.area, op })));\nconst eventos = [...new Set(actuales.map(t => t.evento).filter(Boolean))].map(ev => {\n  const ts = actuales.filter(t => t.evento === ev);\n  const opsEv = [...new Set(ts.map(t => t.op))];\n  const limite = ts.map(t => t.fecha_limite).filter(Boolean).sort()[0] || '';\n  const areasEv = [...new Set(ts.map(t => t.area))].concat('Comercial');\n  const conf = opsEv.reduce((n, op) => n + areasEv.filter(a => (a === 'Comercial' || ts.some(t => t.op === op && t.area === a)) && confirmo(a, op)).length, 0);\n  const esperadas = opsEv.reduce((n, op) => n + areasEv.filter(a => a === 'Comercial' || ts.some(t => t.op === op && t.area === a)).length, 0);\n  return { ev, opsEv, limite, avance: pct(ts.filter(t => t.estado === 'Hecha').length, ts.length), conf, esperadas,\n    vencidas: ts.filter(t => t.estado !== 'Hecha' && t.fecha_limite && t.fecha_limite < hoy).length };\n}).sort((a, b) => (a.limite || '9').localeCompare(b.limite || '9'));\nconst cuando = f => !f ? '—' : dias(f) < 0 ? `${legible(f)} ${chip('pasó', 'rojo')}` : dias(f) === 0 ? `${legible(f)} ${chip('hoy', 'ambar')}` : `${legible(f)} <span style=\"color:#64748b\">(${dias(f)} d)</span>`;\nconst lista = (ts, c, max = 8) => ts.slice(0, max).map(t => [`${esc(t.tarea)}<br><span style=\"color:#64748b;font-size:12px\">${esc(t.op)} &middot; ${esc(t.evento)}</span>`,\n  esc(t.area), legible(t.fecha_limite), esc(t.responsable) || '<i>Sin asignar</i>']);\nconst destinos = [cfg.correoPauta, ...['Comercial'].map(a => usuarios.find(u => u.area === a && si(u.jefe) && si(u.activo))?.correo)].filter(Boolean)\n  .filter((c, i, x) => x.findIndex(y => String(y).toLowerCase() === String(c).toLowerCase()) === i);\nif (opsVig.length || porRevisar.length) for (const correo of destinos) salida.push({ json: { correo,\n  asunto: `Resumen diario Radiopolis · ${hoy}${vencidasAll.length ? ` · ${vencidasAll.length} vencida(s)` : ''}`,\n  mensaje: correoHtml({\n    etiqueta: 'Resumen diario', color: vencidasAll.length ? 'rojo' : 'azul', titulo: `Cómo van los eventos &middot; ${hoy}`,\n    subtitulo: 'Solo cuenta la versión vigente de cada OP. <b>Atención</b> = tareas vencidas u OP sin confirmar.',\n    accion: kpis([[`${pct(hechas, total)} %`, 'avance general', 'azul'], [opsVig.length, 'OP vigentes', 'gris'], [total - hechas, 'tareas pendientes', 'ambar'],\n      [vencidasAll.length, 'vencidas', vencidasAll.length ? 'rojo' : 'gris'], [faltanConf.length, 'confirmaciones faltantes', faltanConf.length ? 'ambar' : 'gris']]) +\n      (pestaña(cfg, 'Tablero') ? `<div style=\"margin-top:12px\">${boton('Abrir Tablero', pestaña(cfg, 'Tablero'))}</div>` : ''),\n    secciones: [\n      eventos.length && seccion(`Eventos (${eventos.length})`, tabla(['Evento', 'Fecha límite más próxima', 'Avance', 'Confirmaciones', 'Vencidas'],\n        eventos.map(e => [`<b>${esc(e.ev)}</b><br><span style=\"color:#64748b;font-size:12px\">${e.opsEv.map(esc).join(', ')}</span>`, cuando(e.limite), barra(e.avance),\n          `${e.conf}/${e.esperadas}`, num(e.vencidas, 'rojo')])), 'azul'),\n      seccion('Por área', tabla(['Área', 'Avance', 'Pendientes', 'Vencidas', 'Sin responsable', 'OP sin confirmar', 'Estado'],\n        resumen.map(r => [`${esc(r.area)}${r.jefe ? `<br><span style=\"color:#64748b;font-size:11px\">${esc(r.jefe.nombre)}</span>` : ''}`,\n          r.total ? barra(pct(r.hechas, r.total)) : '<span style=\"color:#64748b;font-size:12px\">Sin tareas</span>',\n          r.pendientes, num(r.vencidas, 'rojo'), num(r.sinResp, 'ambar'), num(r.sinAcuse.length, 'ambar'), estadoArea(r)]))),\n      vencidasAll.length && seccion(`Tareas vencidas (${vencidasAll.length})`, tabla(['Tarea', 'Área', 'Límite', 'Responsable'], lista(vencidasAll)) +\n        (vencidasAll.length > 8 ? `<div style=\"font-size:12px;color:#64748b;margin-top:6px\">Y ${vencidasAll.length - 8} más en la pestaña Tareas.</div>` : ''), 'rojo'),\n      proximasAll.length && seccion(`Vencen en los próximos 2 días (${proximasAll.length})`, tabla(['Tarea', 'Área', 'Límite', 'Responsable'], lista(proximasAll)), 'ambar'),\n      faltanConf.length && seccion(`Confirmaciones de recibido pendientes (${faltanConf.length})`, tabla(['OP', 'Área', 'Versión'],\n        faltanConf.map(f => [esc(f.op), esc(f.area), `v${vigente[f.op]}`])) +\n        '<div style=\"font-size:12px;color:#64748b;margin-top:6px\">Cada jefe ya recibió su recordatorio con el botón para confirmar.</div>', 'ambar'),\n      porRevisar.length && seccion(`OP que esperan a Pauta (${porRevisar.length})`, porRevisar.map(o =>\n        tarjeta(esc(o.numero || o.archivo), dato('Estado', esc(o.estado)) + dato('Motivos', esc(o.motivos)), 'rojo')).join('') +\n        (pestaña(cfg, 'Borradores') ? enlace('Corregir en Borradores', pestaña(cfg, 'Borradores')) : ''), 'rojo'),\n      sinJefe.length && seccion('Áreas sin jefe activo', tarjeta(esc(sinJefe.join(', ')), dato('Qué pasa', 'Nadie recibe sus avisos. Asigna un jefe en la pestaña Usuarios.'), 'rojo'), 'rojo'),\n    ],\n    pie: 'Este resumen llega a Pauta y a Comercial todos los días a las 7:00 mientras haya OP vigentes. No incluye valores en pesos.',\n  }) } });\nreturn salida;\n"
       }
     },
     {
@@ -242,14 +282,14 @@
       "main": [
         [
           {
-            "node": "Leer acuses",
+            "node": "Leer confirmaciones",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Leer acuses": {
+    "Leer confirmaciones": {
       "main": [
         [
           {

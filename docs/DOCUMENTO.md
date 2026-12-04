@@ -120,7 +120,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 | Reglas línea → área | Hoja `Reglas` (campo medio, programa o formato; texto que contiene; áreas), en orden de prioridad y editable por el administrador. |
 | Plantillas por tipo de evento | Pendiente (semana 2): hoja `Plantillas` (tipo, área, tarea). |
 | Catálogo de productos y ficha por línea | Hoja `Catalogo` (formato → qué se entrega, prueba al cierre) y columna *Detalle del cliente* en `Lineas`, que llenan Comercial o Pauta. |
-| Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Acuses`. |
+| Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Confirmaciones`. |
 | Marcar tareas, evidencias y notas | Enlace *Reportar avance* por tarea (firmado; el jefe lo reenvía a quien la hace): nota tipificada (lo que se hizo, cambio solicitado o aclaración), evidencia a la carpeta `Evidencias` y marcar hecha. Sin evidencia no se puede marcar hecha. Queda en `Tareas` y en el historial `Notas`. |
 | Documentos faltantes | No incluido en esta versión: la cotización BTL y la orden del cliente no entran todavía al flujo (ver límites). |
 | Recordatorios y plazos | Revisión diaria 7:00 a. m.: tareas vencidas o que vencen en 2 días y OP sin confirmar → correo al jefe de cada área con los enlaces para resolverlo, y resumen para Pauta. La fecha límite por defecto es el día anterior al evento (la IA lee la fecha del evento); el jefe la ajusta en la hoja. |
@@ -144,24 +144,27 @@ flowchart LR
   G --> H
   H --> I[Aviso al jefe de cada área<br/>qué cambió · qué entregar · sin $]
   I --> J[Botón 'Recibido'<br/>webhook valida jefe]
-  J --> K[(Hoja Acuses)]
+  J --> K[(Hoja Confirmaciones)]
 ```
 
 | Flujo | Disparador | Hace |
 |---|---|---|
-| 1. Ingesta de OP | Archivo nuevo en "OP entrantes" | Extracción, validación, versión, tareas y avisos (diagrama). |
-| 2. Recibido | Webhook del botón | Valida el jefe del área y registra el acuse. |
-| 3. Tareas y evidencias | Enlace *Reportar avance* | Formulario de la tarea; guarda nota y evidencia (obligatoria para marcar hecha) en Drive, `Tareas` y `Notas`. |
-| 4. Revisión diaria | 7:00 a. m. | Vencidas, por vencer y OP sin confirmar → correo a cada jefe; resumen a Pauta. |
+| 1. Ingesta de OP | Archivo nuevo en "OP entrantes" | Extracción, validación, versión, tareas y avisos: cada jefe recibe sus tareas y Comercial el reparto por área, todos con botón de recibido (diagrama). |
+| 2. Recibido | Webhook del botón | Valida el jefe del área, registra la confirmación de recibido (sin duplicar si se pulsa dos veces) y muestra una página con la OP, las tareas del área con su enlace *Reportar avance* y qué áreas ya confirmaron. |
+| 3. Tareas y evidencias | Botón *Reportar avance* | Página con la tarea (plazo, responsable, qué entregar y qué prueba) y formulario; guarda nota y evidencia (obligatoria para marcar hecha) en Drive, `Tareas` y `Notas`, y confirma lo guardado y lo que le queda al área. |
+| 4. Revisión diaria | 7:00 a. m. | A cada jefe: OP sin confirmar, vencidas, por vencer y demás pendientes, cada una con su botón. A Pauta y Comercial: indicadores, avance por evento y por área, vencidas, confirmaciones faltantes, OP por revisar y áreas sin jefe. |
 | 5. Publicar OP aprobada | Cada 5 minutos | Toma la OP que Pauta pasó a *Aprobada*, la arma desde `Borradores` y la publica igual que el flujo 1. |
+| 6. Reiniciar demo (solo prototipo) | Botón del Tablero | Pide confirmación, vacía los datos de ejemplo y vuelve a cargar las OP de muestra en orden para repetir la demo desde cero. |
 
-Los cinco flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
+Los seis flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
 **Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
 **Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área, si es jefe y si está activo), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
 
-**Hoja pensada para personas no técnicas:** cada pestaña tiene un color según quién la usa (azul OP; verde trabajo de las áreas: `Tareas`, `Acuses`, `Notas`; naranja datos con pesos: `Lineas`, `Borradores`; gris configuración del administrador). Los estados se colorean solos (tarea Hecha / En curso / Pendiente, fecha límite vencida en rojo, OP Publicada / Aprobada / Por revisar) y el `Tablero` trae una leyenda y una guía de pestañas.
+**Correos claros:** plantilla HTML común con etiqueta de color por tipo de aviso, botón principal arriba, cada tarea como tarjeta (qué entregar, prueba, fecha límite y enlace) y enlace directo a la pestaña de la hoja que corresponde. El enlace a la hoja solo se comparte con jefes y Pauta; los miembros trabajan con el enlace firmado de su tarea.
+
+**Hoja pensada para personas no técnicas:** cada pestaña tiene un color según quién la usa (azul OP; verde trabajo de las áreas: `Tareas`, `Confirmaciones`, `Notas`; naranja datos con pesos: `Lineas`, `Borradores`; gris configuración del administrador). Los estados se colorean solos (tarea Hecha / En curso / Pendiente, fecha límite vencida en rojo, OP Publicada / Aprobada / Por revisar) y el `Tablero` trae una leyenda. La pestaña `Guía` explica cada pestaña; los encabezados amarillos marcan lo que se edita a mano y cada encabezado tiene una nota con su significado. Responsable, estado, área, SI/NO, campo de regla y formato se eligen de listas desplegables (el responsable sale de `Usuarios`), y cantidades y valores tienen formato de número y de pesos.
 
 ### 2.3 Plan de 2 semanas
 

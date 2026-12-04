@@ -11,7 +11,7 @@
         -320
       ],
       "parameters": {
-        "content": "## 2 · Confirmar recibido\nEl botón **Recibido** del correo abre este webhook. Solo vale si el enlace está firmado (no se puede inventar ni editar) y si quien lo recibió **sigue siendo el jefe activo** de esa área según la hoja Usuarios. Queda en la hoja Acuses: área, OP, versión, quién y cuándo.",
+        "content": "## 2 · Confirmar recibido\nEl botón **Recibido** del correo abre este webhook. Solo vale si el enlace está firmado (no se puede inventar ni editar) y si quien lo recibió **sigue siendo el jefe activo** de esa área según la hoja Usuarios. Queda en la pestaña Confirmaciones: área, OP, versión, quién y cuándo (un segundo clic no duplica la fila). Responde con una página que muestra la OP, las tareas del área con su enlace **Reportar avance** y qué áreas ya confirmaron, sin valores en pesos.",
         "width": 480,
         "height": 200
       }
@@ -43,7 +43,7 @@
         160
       ],
       "parameters": {
-        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  evidenciaDemo: 'REEMPLAZAR_URL_EVIDENCIA_DEMO', // solo demo: enlace de evidencia que usa el avance de ejemplo (flujo 6)\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n  // Enlaces de los correos a la hoja. El gid de cada pestaña es el número que aparece en la URL al abrirla.\n  hoja: 'https://docs.google.com/spreadsheets/d/REEMPLAZAR_ID_DE_LA_HOJA/edit',\n  gid: { Tablero: 900, OP: 0, Tareas: 1396692329, Borradores: 901 },\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
       }
     },
     {
@@ -67,7 +67,14 @@
           "mode": "name",
           "value": "Usuarios"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -76,7 +83,136 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "u2",
+      "name": "Leer OP",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        180
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OP"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "u3",
+      "name": "Leer tareas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        360
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tareas"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "u4",
+      "name": "Leer confirmaciones",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        540
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Confirmaciones"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "k1",
@@ -84,11 +220,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        620,
         0
       ],
       "parameters": {
-        "jsCode": "// Valida el clic en \"Recibido\": la firma del enlace y que el correo siga siendo el jefe activo del área.\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst q = $('Clic en Recibido').first().json.query || {};\nconst usuarios = $input.all().map(i => i.json);\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst esperada = crypto.createHmac('sha256', cfg.secreto)\n  .update(`${q.op}|${q.v}|${q.area}|${q.correo}`).digest('hex').slice(0, 32);\nconst jefe = usuarios.find(u => String(u.correo).toLowerCase() === String(q.correo || '').toLowerCase() && u.area === q.area);\nconst pagina = (titulo, texto) => `<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">` +\n  `<body style=\"font-family:system-ui;max-width:480px;margin:60px auto;padding:0 16px\"><h2>${titulo}</h2><p>${texto}</p></body>`;\n\nlet error = '';\nif (!q.t || q.t !== esperada) error = 'El enlace no es válido o fue modificado.';\nelse if (!jefe || !si(jefe.activo)) error = 'Tu usuario no está activo en esa área.';\nelse if (!si(jefe.jefe)) error = `Ya no eres jefe de ${q.area}: el recibido lo confirma el jefe actual.`;\n\nif (error) return [{ json: { valido: false, html: pagina('No se registró el recibido', error) } }];\nconst ahora = new Date().toISOString();\nreturn [{ json: {\n  valido: true, area: q.area, op: q.op, version: Number(q.v), confirmo: jefe.nombre, correo: jefe.correo, fecha: ahora,\n  html: pagina('Recibido registrado', `${q.area} confirmó la versión ${q.v} de ${q.op}. Queda a nombre de ${jefe.nombre}.`),\n} }];\n"
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// usa: _correo.js\n// Valida el clic en \"Recibido\": la firma del enlace y que el correo siga siendo el jefe activo del área.\n// Si es válido, arma una página con la OP, las tareas del área y quién más ya confirmó (sin valores en pesos).\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst q = $('Clic en Recibido').first().json.query || {};\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst usuarios = filas('Leer usuarios'), ops = filas('Leer OP'), tareas = filas('Leer tareas'), acuses = filas('Leer confirmaciones');\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst firma = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);\nconst fechaHora = iso => {\n  const d = new Date(iso); if (isNaN(d)) return esc(iso);\n  return d.toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });\n};\nconst fecha = f => { const d = new Date(`${f}T12:00:00`); return isNaN(d) ? esc(f) : d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }); };\nconst enlaces = () => [['Ver Tablero', 'Tablero'], ['Ver mis tareas en la hoja', 'Tareas']]\n  .map(([t, n]) => pestaña(cfg, n) && enlace(t, pestaña(cfg, n))).filter(Boolean).join('&nbsp;&nbsp;&nbsp;');\n\nconst v = Number(q.v);\nconst jefe = usuarios.find(u => String(u.correo).toLowerCase() === String(q.correo || '').toLowerCase() && u.area === q.area);\nlet error = '';\nif (!q.t || q.t !== firma(`${q.op}|${q.v}|${q.area}|${q.correo}`)) error = 'El enlace no es válido o fue modificado. Usa el botón del correo más reciente.';\nelse if (!jefe || !si(jefe.activo)) error = `Tu usuario no está activo en ${esc(q.area)}. Si cambiaste de área, pide al administrador que actualice la hoja Usuarios.`;\nelse if (!si(jefe.jefe)) error = `Ya no eres jefe de ${esc(q.area)}: el recibido lo confirma el jefe actual del área.`;\n\nif (error) return [{ json: { valido: false, html: correoHtml({\n  etiqueta: 'No se registró', color: 'rojo', titulo: 'No se pudo confirmar el recibido', subtitulo: error,\n  secciones: [seccion('Qué hacer', pasos(['Abre el correo más reciente de esta OP y vuelve a pulsar <b>Confirmar recibido</b>.',\n    'Si el problema sigue, escribe a Pauta indicando la OP y tu área.']), 'rojo')],\n  pie: enlaces(), aviso: 'Página del sistema de eventos de Radiopolis.' }) } }];\n\n// Datos de la OP (la fila de la versión confirmada y la versión vigente).\nconst delOp = ops.filter(o => o.numero === q.op);\nconst fila = delOp.find(o => Number(o.version) === v) || delOp[delOp.length - 1] || {};\nconst vigente = Math.max(v, ...delOp.map(o => Number(o.version) || 0), ...tareas.filter(t => t.op === q.op).map(t => Number(t.version) || 0));\nconst previo = acuses.find(a => a.area === q.area && a.op === q.op && Number(a.version) === v);\nconst ahora = new Date().toISOString();\n\n// Tareas del área en esta versión, con su enlace firmado para reportar avance.\nconst color = e => e === 'Hecha' ? 'verde' : e === 'En curso' ? 'azul' : 'ambar';\nconst hoy = ahora.slice(0, 10);\nconst mias = tareas.filter(t => t.op === q.op && Number(t.version) === v && t.area === q.area);\nconst tarjetas = mias.map(t => {\n  const vencida = t.estado !== 'Hecha' && t.fecha_limite && String(t.fecha_limite) < hoy;\n  const url = cfg.urlTarea && !String(cfg.urlTarea).includes('REEMPLAZAR') ? `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firma(`tarea|${t.id}`)}` : '';\n  return tarjeta(`${esc(t.tarea)} &nbsp;${chip(esc(t.estado || 'Pendiente'), color(t.estado))}`,\n    dato('Qué se entrega', esc(t.entrega)) + dato('Prueba al cierre', esc(t.prueba)) +\n    dato('Fecha límite', t.fecha_limite ? `${fecha(t.fecha_limite)}${vencida ? ` ${chip('Vencida', 'rojo')}` : ''}` : '') +\n    dato('Responsable', esc(t.responsable) || '<i>Sin asignar</i>') +\n    (url ? `<div style=\"margin-top:10px\">${boton('Reportar avance', url)}</div>` : ''), vencida ? 'rojo' : color(t.estado));\n}).join('');\n\n// Confirmaciones de todas las áreas que tienen tareas en esta versión.\nconst areas = [...new Set(tareas.filter(t => t.op === q.op && Number(t.version) === v).map(t => t.area).concat('Comercial', q.area))];\nconst conf = areas.map(a => {\n  const x = a === q.area ? (previo || { confirmo: jefe.nombre, fecha: ahora }) : acuses.find(r => r.area === a && r.op === q.op && Number(r.version) === v);\n  const vieja = !x && acuses.find(r => r.area === a && r.op === q.op);\n  return [a === q.area ? `<b>${esc(a)}</b>` : esc(a),\n    x ? chip('Confirmado', 'verde') : vieja ? chip(`Solo v${esc(vieja.version)}`, 'ambar') : chip('Pendiente', 'gris'),\n    x ? `${esc(x.confirmo)}<br><span style=\"color:#64748b;font-size:12px\">${fechaHora(x.fecha)}</span>` : '—'];\n});\nconst faltan = conf.filter(c => !c[1].includes('Confirmado')).length;\n\nconst vieja = v < vigente;\nconst html = correoHtml({\n  etiqueta: previo ? 'Ya estaba confirmado' : 'Recibido registrado', color: vieja ? 'ambar' : 'verde',\n  titulo: `${esc(q.area)} confirmó ${esc(q.op)} · versión ${v}`,\n  subtitulo: previo\n    ? `Esta versión ya la había confirmado ${esc(previo.confirmo)} (${fechaHora(previo.fecha)}); no se registró de nuevo.`\n    : `Queda a nombre de <b>${esc(jefe.nombre)}</b> (${fechaHora(ahora)}). Comercial y Pauta ya pueden ver que tu área conoce esta versión.`,\n  accion: vieja ? tarjeta(`Ojo: la OP ya va en la versión ${vigente}`, dato('Qué hacer', 'Confirmaste una versión anterior. Busca el correo de la versión más reciente, revisa qué cambió y confírmala.'), 'ambar') : '',\n  secciones: [\n    seccion('La OP', tarjeta(`${esc(q.op)} · v${v}${fila.estado ? ` &nbsp;${chip(esc(fila.estado), fila.estado === 'Publicada' ? 'verde' : 'ambar')}` : ''}`,\n      dato('Evento', esc(fila.evento) || '<i>Sin evento asignado</i>') + dato('Cliente', esc(fila.cliente)) +\n      dato('Publicada', fila.fecha ? fechaHora(fila.fecha) : '') + dato('Archivo original', esc(fila.archivo)) +\n      dato('Valores', 'Los montos en pesos solo los ven Comercial, Pauta y BTL; aquí se muestra lo que tu área debe ejecutar.'), 'azul'), 'azul'),\n    seccion(`Tus tareas en esta OP (${mias.length})`, tarjetas || '<div style=\"font-size:14px;color:#475569\">Tu área no tiene tareas asignadas en esta versión.</div>', 'ambar'),\n    seccion(`Confirmaciones de la versión ${v}${faltan ? ` · faltan ${faltan}` : ' · completas'}`, tabla(['Área', 'Estado', 'Quién y cuándo'], conf)),\n    seccion('Siguientes pasos', pasos([\n      'Revisa qué se entrega y qué prueba se pide en cada tarea.',\n      'Si alguien de tu equipo la ejecuta, reenvíale su enlace <b>Reportar avance</b>: con él deja notas y sube la evidencia.',\n      'Si la OP cambia, te llegará un correo con lo que cambió y tendrás que confirmar la nueva versión.'])),\n  ],\n  pie: enlaces(), aviso: 'Página del sistema de eventos de Radiopolis. Puedes cerrarla.',\n});\n\nreturn [{ json: { valido: true, nuevo: !previo, area: q.area, op: q.op, version: v, confirmo: jefe.nombre, correo: jefe.correo, fecha: ahora, html } }];\n"
       }
     },
     {
@@ -97,7 +233,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        660,
+        840,
         0
       ],
       "parameters": {
@@ -125,13 +261,46 @@
       }
     },
     {
+      "id": "i3",
+      "name": "¿Primera vez?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ci3",
+              "leftValue": "={{ $json.nuevo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "a1",
-      "name": "Guardar acuse",
+      "name": "Guardar confirmación",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        880,
-        -100
+        1280,
+        -200
       ],
       "parameters": {
         "operation": "append",
@@ -143,7 +312,7 @@
         "sheetName": {
           "__rl": true,
           "mode": "name",
-          "value": "Acuses"
+          "value": "Confirmaciones"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -168,7 +337,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1100,
+        1500,
         -100
       ],
       "parameters": {
@@ -192,7 +361,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        880,
+        1060,
         120
       ],
       "parameters": {
@@ -239,6 +408,39 @@
       "main": [
         [
           {
+            "node": "Leer OP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer OP": {
+      "main": [
+        [
+          {
+            "node": "Leer tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer tareas": {
+      "main": [
+        [
+          {
+            "node": "Leer confirmaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer confirmaciones": {
+      "main": [
+        [
+          {
             "node": "Validar jefe y firma",
             "type": "main",
             "index": 0
@@ -261,7 +463,7 @@
       "main": [
         [
           {
-            "node": "Guardar acuse",
+            "node": "¿Primera vez?",
             "type": "main",
             "index": 0
           }
@@ -275,7 +477,25 @@
         ]
       ]
     },
-    "Guardar acuse": {
+    "¿Primera vez?": {
+      "main": [
+        [
+          {
+            "node": "Guardar confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: registrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar confirmación": {
       "main": [
         [
           {

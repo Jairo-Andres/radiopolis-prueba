@@ -8,9 +8,10 @@ try { op = JSON.parse(resp.candidates[0].content.parts[0].text) } catch (e) { op
 if (!op) return [{ json: { ok: false, archivo, numero: '', problemas: ['La IA no devolvió datos estructurados'] } }];
 
 const problemas = [];
+const pesos = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO');
 const suma = (op.lineas || []).reduce((s, l) => s + (Number(l.valor_neto) || 0), 0);
 if (!op.lineas?.length) problemas.push('No se encontraron líneas');
-if (Math.abs(suma - Number(op.total_neto)) > 1) problemas.push(`Las líneas suman ${suma} y el total del PDF es ${op.total_neto}`);
+if (Math.abs(suma - Number(op.total_neto)) > 1) problemas.push(`Las líneas suman ${pesos(suma)}, pero el subtotal neto del PDF dice ${pesos(op.total_neto)}`);
 for (const d of op.dudas || []) {
   if (d.confianza < UMBRAL) problemas.push(`${d.campo}: se leyó "${d.leido}" con confianza ${Math.round(d.confianza * 100)} %. ${d.motivo}`);
 }

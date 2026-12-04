@@ -46,7 +46,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  evidenciaDemo: 'REEMPLAZAR_URL_EVIDENCIA_DEMO', // solo demo: enlace de evidencia que usa el avance de ejemplo (flujo 6)\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n  // Enlaces de los correos a la hoja. El gid de cada pestaña es el número que aparece en la URL al abrirla.\n  hoja: 'https://docs.google.com/spreadsheets/d/REEMPLAZAR_ID_DE_LA_HOJA/edit',\n  gid: { Tablero: 900, OP: 0, Tareas: 1396692329, Borradores: 901 },\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
       }
     },
     {
@@ -70,7 +70,14 @@
           "mode": "name",
           "value": "OP"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -79,7 +86,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "l5b",
@@ -102,7 +112,14 @@
           "mode": "name",
           "value": "Borradores"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -111,7 +128,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "v5",
@@ -170,7 +190,7 @@
         260
       ],
       "parameters": {
-        "jsCode": "// Actualiza la fila de la OP aprobada: publicada, o de vuelta a \"Por revisar\" si faltan datos.\nconst op = $('Validar extracción').first().json;\nconst v = op.ok ? $('Versionar y asignar').first().json.version : '';\nreturn [{ json: { row_number: op.row_number, numero: op.numero, version: v,\n  estado: op.ok ? 'Publicada' : 'Por revisar', motivos: op.ok ? 'Aprobada por Pauta' : op.problemas.join(' | '),\n  fecha: new Date().toISOString(),\n  mensaje: op.ok ? '' : `La OP del archivo ${op.archivo} no se pudo publicar: ${op.problemas.join('; ')}. Corrige la pestaña Borradores y vuelve a marcarla \"Aprobada\".` } }];\n"
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// Actualiza la fila de la OP aprobada: publicada, o de vuelta a \"Por revisar\" si faltan datos.\n// usa: _correo.js\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst v = op.ok ? $('Versionar y asignar').first().json.version : '';\nconst borradores = pestaña(cfg, 'Borradores');\nreturn [{ json: { row_number: op.row_number, numero: op.numero, version: v,\n  estado: op.ok ? 'Publicada' : 'Por revisar', motivos: op.ok ? 'Aprobada por Pauta' : op.problemas.join(' | '),\n  fecha: new Date().toISOString(),\n  mensaje: op.ok ? '' : correoHtml({\n    etiqueta: 'No se pudo publicar', color: 'rojo',\n    titulo: `La OP aprobada (${esc(op.archivo)}) volvió a Por revisar`,\n    subtitulo: 'Marcaste la OP como Aprobada, pero a la pestaña Borradores le faltan datos para publicarla.',\n    accion: borradores ? boton('Corregir en Borradores', borradores, 'rojo') : '',\n    secciones: [\n      seccion('Qué falta', op.problemas.map(p => tarjeta(esc(p), '', 'rojo')).join(''), 'rojo'),\n      seccion('Qué hacer', pasos(['Completa los datos en Borradores.', 'Vuelve a poner la OP en <b>Aprobada</b>; en menos de 5 minutos se publica.']), 'azul'),\n    ],\n  }) } }];\n"
       }
     },
     {
@@ -225,7 +245,7 @@
       "parameters": {
         "sendTo": "={{ $('Configuración').first().json.cfg.correoPauta }}",
         "subject": "=No se pudo publicar {{ $('Validar extracción').first().json.archivo }}",
-        "emailType": "text",
+        "emailType": "html",
         "message": "={{ $('Devolver a Por revisar').first().json.mensaje }}",
         "options": {
           "appendAttribution": false
@@ -259,7 +279,14 @@
           "mode": "name",
           "value": "Lineas"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -268,7 +295,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "l2",
@@ -291,7 +321,14 @@
           "mode": "name",
           "value": "Reglas"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -300,7 +337,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "l3",
@@ -323,7 +363,14 @@
           "mode": "name",
           "value": "Catalogo"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -332,7 +379,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "l4",
@@ -355,7 +405,14 @@
           "mode": "name",
           "value": "Usuarios"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -364,7 +421,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "f1",
@@ -427,7 +487,7 @@
         -120
       ],
       "parameters": {
-        "jsCode": "// Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.\n// Devuelve un ítem por área con el correo para su jefe (sin valores en pesos).\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);\nconst reglas = filas('Leer reglas');      // campo | contiene | areas (\"BTL, Técnica\") — en orden\nconst catalogo = filas('Leer catálogo');  // contiene | nombre | entrega | prueba\nconst usuarios = filas('Leer usuarios');  // nombre | correo | area | jefe (SI/NO) | activo (SI/NO)\n\nconst version = anteriores.length ? Math.max(...anteriores.map(r => Number(r.version))) + 1 : 1;\nconst previas = anteriores.filter(r => Number(r.version) === version - 1);\nconst clave = l => `${l.medio}|${l.programa}|${l.formato}`;\nconst cambios = [];\nfor (const l of op.lineas) {\n  const p = previas.find(x => clave(x) === clave(l));\n  if (!p) { if (version > 1) cambios.push(`Nueva: ${l.formato} · ${l.medio} × ${l.cantidad}`); }\n  else if (Number(p.cantidad) !== Number(l.cantidad)) cambios.push(`${l.formato} · ${l.medio}: ${p.cantidad} → ${l.cantidad}`);\n}\nfor (const p of previas) if (!op.lineas.some(l => clave(l) === clave(p))) cambios.push(`Eliminada: ${p.formato} · ${p.medio}`);\n\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst areasDe = l => {\n  const r = reglas.find(x => String(l[x.campo] || '').toUpperCase().includes(String(x.contiene).toUpperCase()));\n  return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];\n};\nconst productoDe = l => catalogo.find(p => l.formato.toUpperCase().includes(String(p.contiene).toUpperCase()));\nconst firmar = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);\n\nconst porArea = {};\nop.lineas.forEach((l, i) => {\n  const p = productoDe(l);\n  for (const area of areasDe(l)) (porArea[area] ||= []).push({\n    id: `${op.numero}-v${version}-L${i}-${area}`, linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,\n    entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',\n  });\n});\n\nconst sinArea = op.lineas.filter(l => !areasDe(l).length).length;\nconst salida = []; // un ítem por área; si no tiene jefe, sale sin correo y se avisa a Pauta\nfor (const [area, tareas] of Object.entries(porArea)) {\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas } }); continue }\n  const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);\n  const enlace = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +\n    `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;\n  const enlaceTarea = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;\n  const lista = tareas.map(t => `<li style=\"margin-bottom:8px\"><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}` +\n    `<br><a href=\"${enlaceTarea(t)}\">Reportar avance o subir evidencia</a></li>`).join('');\n  salida.push({ json: {\n    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas, sinArea,\n    asunto: version > 1 ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`,\n    mensaje: `<p>Hola, ${jefe.nombre}. ${version > 1 ? `La OP <b>${op.numero}</b> cambió a la versión ${version}.` : `Llegó la OP <b>${op.numero}</b>.`} ` +\n      `Evento: <b>${op.evento}</b> · Cliente: ${op.cliente}.</p>` +\n      (cambios.length ? `<p><b>Qué cambió:</b></p><ul>${cambios.map(c => `<li>${c}</li>`).join('')}</ul>` : '') +\n      `<p><b>Lo que le toca a ${area}:</b></p><ul>${lista}</ul>` +\n      `<p><a href=\"${enlace}\" style=\"background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none\">Confirmar recibido de la v${version}</a></p>` +\n      `<p style=\"color:#666;font-size:12px\">El botón es personal: confirma a tu nombre que ${area} recibió esta versión. Los enlaces de cada tarea puedes reenviarlos a quien la haga. Responsable y fecha límite se ajustan en la hoja Tareas.</p>`,\n  } });\n}\nreturn salida;\n"
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.\n// Devuelve un ítem por área con el correo para su jefe (sin valores en pesos), más uno para Comercial,\n// que vendió la OP: confirma la versión y ve el reparto por área aunque no tenga tareas operativas.\n// usa: _correo.js\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);\nconst reglas = filas('Leer reglas');      // campo | contiene | areas (\"BTL, Técnica\") — en orden\nconst catalogo = filas('Leer catálogo');  // contiene | nombre | entrega | prueba\nconst usuarios = filas('Leer usuarios');  // nombre | correo | area | jefe (SI/NO) | activo (SI/NO)\n\nconst version = anteriores.length ? Math.max(...anteriores.map(r => Number(r.version))) + 1 : 1;\nconst previas = anteriores.filter(r => Number(r.version) === version - 1);\nconst clave = l => `${l.medio}|${l.programa}|${l.formato}`;\nconst nombre = l => [l.formato || l.programa, l.medio].filter(Boolean).join(' · ');\nconst cambios = [];\nfor (const l of op.lineas) {\n  const p = previas.find(x => clave(x) === clave(l));\n  if (!p) { if (version > 1) cambios.push(`Nueva: ${nombre(l)} × ${l.cantidad}`); }\n  else if (Number(p.cantidad) !== Number(l.cantidad)) cambios.push(`${nombre(l)}: ${p.cantidad} → ${l.cantidad}`);\n}\nfor (const p of previas) if (!op.lineas.some(l => clave(l) === clave(p))) cambios.push(`Eliminada: ${nombre(p)}`);\n\nconst si = v => String(v).trim().toUpperCase() === 'SI';\n// La IA a veces deja el formato vacío y lo pone en el programa (\"TRANSMISIONES EN VIVO...\"):\n// las reglas y el catálogo de formato miran también el programa para no perder la línea.\nconst valor = (l, campo) => campo === 'formato' ? `${l.formato || ''} ${l.programa || ''}` : String(l[campo] || '');\nconst areasDe = l => {\n  const r = reglas.find(x => valor(l, x.campo).toUpperCase().includes(String(x.contiene).toUpperCase()));\n  return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];\n};\nconst productoDe = l => catalogo.find(p => valor(l, 'formato').toUpperCase().includes(String(p.contiene).toUpperCase()));\nconst firmar = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);\n\nconst porArea = {};\nop.lineas.forEach((l, i) => {\n  const p = productoDe(l);\n  for (const area of areasDe(l)) (porArea[area] ||= []).push({\n    id: `${op.numero}-v${version}-L${i}-${area}`, linea: i, tarea: `${[l.formato, l.medio, l.programa].filter(Boolean).join(' · ')} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,\n    entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',\n  });\n});\n\nconst sinArea = op.lineas.filter(l => !areasDe(l).length).length;\nconst diaAntes = f => { if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(f || '')) return ''; const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) };\nconst limite = diaAntes(op.fecha_evento);\nconst cambio = version > 1;\nconst asunto = cambio ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`;\nconst resumenOp = `<b>${esc(op.evento)}</b>${op.fecha_evento ? ` &middot; ${esc(op.fecha_evento)}` : ''} &middot; Cliente: ${esc(op.cliente)}`;\nconst seccionCambios = cambios.length ? seccion(`Qué cambió frente a la v${version - 1}`,\n  cambios.map(c => tarjeta(esc(c), '', /^Eliminada/.test(c) ? 'rojo' : /^Nueva/.test(c) ? 'verde' : 'ambar')).join(''), 'ambar') : '';\nconst salida = []; // un ítem por área; si no tiene jefe, el correo va a Pauta\nfor (const [area, tareas] of Object.entries(porArea)) {\n  const base = { area, numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas, sinArea };\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) {\n    salida.push({ json: { ...base, correo: '', asunto: `${area} no tiene jefe activo · ${op.numero}`,\n      mensaje: correoHtml({ etiqueta: 'Área sin jefe', color: 'rojo', titulo: `${esc(area)} no recibió el aviso de ${esc(op.numero)}`,\n        subtitulo: `La OP le asigna ${tareas.length} tarea(s) a ${esc(area)}, pero el área no tiene un jefe activo en la pestaña Usuarios.`,\n        accion: pestaña(cfg, 'Tablero') ? boton('Abrir la hoja', pestaña(cfg, 'Tablero'), 'rojo') : '',\n        secciones: [seccion('Qué hacer', pasos(['En la pestaña <b>Usuarios</b>, marca a una persona de ' + esc(area) + ' con jefe = SI y activo = SI.',\n          'Reenvíale este aviso o espera la revisión diaria de las 7:00, que ya la incluirá.']), 'rojo')] }) } });\n    continue;\n  }\n  const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);\n  const enlaceRecibido = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +\n    `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;\n  const enlaceTarea = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;\n  const listaTareas = tareas.map(t => tarjeta(esc(t.tarea),\n    dato('Qué se entrega', esc(t.entrega)) + dato('Prueba al cierre', esc(t.prueba)) + dato('Fecha límite', limite ? `${limite} (día antes del evento)` : '') +\n    `<div style=\"margin-top:10px\">${boton('Reportar avance o subir evidencia', enlaceTarea(t))}</div>`, 'azul')).join('');\n  const hojaTareas = pestaña(cfg, 'Tareas');\n  salida.push({ json: { ...base, correo: jefe.correo, asunto,\n    mensaje: correoHtml({\n      etiqueta: cambio ? `OP actualizada · v${version}` : 'Nueva OP', color: cambio ? 'ambar' : 'azul',\n      titulo: `${esc(op.numero)} &middot; ${esc(area)}`,\n      subtitulo: `Hola, ${esc(jefe.nombre)}. ${cambio ? `La OP cambió a la <b>versión ${version}</b>.` : 'Llegó una OP con trabajo para tu área.'}<br>${resumenOp}`,\n      accion: boton(`Confirmar recibido de la v${version}`, enlaceRecibido, cambio ? 'ambar' : 'azul'),\n      secciones: [seccionCambios, seccion(`Lo que le toca a ${esc(area)} (${tareas.length})`, listaTareas, 'azul'),\n        hojaTareas ? seccion('Organizar el trabajo', `<div style=\"font-size:14px;color:#334155;line-height:1.55;margin-bottom:8px\">Asigna responsable y ajusta fechas límite en la pestaña Tareas. El Tablero muestra cómo va cada área.</div>` +\n          `${enlace('Abrir pestaña Tareas', hojaTareas)} &nbsp;&nbsp; ${enlace('Ver Tablero', pestaña(cfg, 'Tablero'))}`) : ''],\n      pie: `El botón de recibido es personal: confirma a tu nombre que ${esc(area)} recibió esta versión. Los enlaces de cada tarea sí puedes reenviarlos a quien la haga. Este correo no incluye valores en pesos.`,\n    }) } });\n}\n\n// Comercial: seguimiento de la OP que vendió (sin tareas; tareas vacías para no crear filas en Tareas).\nconst comercial = usuarios.find(u => u.area === 'Comercial' && si(u.jefe) && si(u.activo));\nif (comercial && !porArea.Comercial) {\n  const enlaceRecibido = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}&area=Comercial` +\n    `&correo=${encodeURIComponent(comercial.correo)}&t=${firmar(`${op.numero}|${version}|Comercial|${comercial.correo}`)}`;\n  const jefeDe = a => usuarios.find(u => u.area === a && si(u.jefe) && si(u.activo));\n  const reparto = Object.entries(porArea).map(([a, ts]) => [esc(a), ts.length, jefeDe(a) ? esc(jefeDe(a).nombre) : chip('Sin jefe', 'rojo')]);\n  salida.push({ json: { area: 'Comercial', numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas: [], sinArea,\n    correo: comercial.correo, asunto: cambio ? `Publicada v${version} de ${op.numero} · ${op.evento}` : `OP ${op.numero} publicada · ${op.evento}`,\n    mensaje: correoHtml({\n      etiqueta: cambio ? `OP actualizada · v${version}` : 'OP publicada', color: cambio ? 'ambar' : 'verde',\n      titulo: `${esc(op.numero)} ya está en manos de las áreas`,\n      subtitulo: `Hola, ${esc(comercial.nombre)}. ${cambio ? `Se publicó la <b>versión ${version}</b> y se avisó a las áreas afectadas.` : 'La OP que vendiste ya se convirtió en tareas por área.'}<br>${resumenOp}`,\n      accion: boton(`Confirmar recibido de la v${version}`, enlaceRecibido, cambio ? 'ambar' : 'azul'),\n      secciones: [seccionCambios,\n        seccion(`Reparto por área (${Object.values(porArea).flat().length} tareas)`, tabla(['Área', 'Tareas', 'Jefe avisado'], reparto) +\n          (sinArea ? `<div style=\"font-size:12px;color:#b91c1c;margin-top:6px\">${sinArea} línea(s) no coinciden con ninguna regla: revisa la pestaña Reglas.</div>` : ''), 'azul'),\n        seccion('Seguimiento', pasos(['Al confirmar, la página muestra qué áreas ya confirmaron esta versión.',\n          'Cada mañana recibes el resumen diario con el avance por evento y por área.',\n          'Si el cliente pide un cambio, sube la OP corregida a <b>OP entrantes</b>: se crea una versión nueva y se avisa solo a las áreas afectadas.']) +\n          (pestaña(cfg, 'Tablero') ? `<div style=\"margin-top:10px\">${enlace('Ver Tablero', pestaña(cfg, 'Tablero'))}</div>` : ''))],\n      pie: 'Este correo no incluye valores en pesos; el detalle con valores está en la pestaña Lineas.',\n    }) } });\n}\nreturn salida;\n"
       }
     },
     {
@@ -491,7 +551,7 @@
         -280
       ],
       "parameters": {
-        "jsCode": "// Actualiza la fila de la OP aprobada: publicada, o de vuelta a \"Por revisar\" si faltan datos.\nconst op = $('Validar extracción').first().json;\nconst v = op.ok ? $('Versionar y asignar').first().json.version : '';\nreturn [{ json: { row_number: op.row_number, numero: op.numero, version: v,\n  estado: op.ok ? 'Publicada' : 'Por revisar', motivos: op.ok ? 'Aprobada por Pauta' : op.problemas.join(' | '),\n  fecha: new Date().toISOString(),\n  mensaje: op.ok ? '' : `La OP del archivo ${op.archivo} no se pudo publicar: ${op.problemas.join('; ')}. Corrige la pestaña Borradores y vuelve a marcarla \"Aprobada\".` } }];\n"
+        "jsCode": "// Plantilla común de los correos (el generador la antepone a los nodos que la usan).\n// HTML con tablas y estilos en línea: Gmail y Outlook ignoran casi todo el CSS en <style>.\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst COLOR = {\n  azul: ['#4338ca', '#eef2ff'], rojo: ['#b91c1c', '#fef2f2'], ambar: ['#b45309', '#fffbeb'],\n  verde: ['#15803d', '#f0fdf4'], gris: ['#475569', '#f1f5f9'],\n};\nconst chip = (texto, c = 'gris') =>\n  `<span style=\"display:inline-block;background:${COLOR[c][1]};color:${COLOR[c][0]};border:1px solid ${COLOR[c][0]}33;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700\">${texto}</span>`;\nconst boton = (texto, url, c = 'azul') =>\n  `<a href=\"${url}\" style=\"display:inline-block;background:${COLOR[c][0]};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px\">${texto}</a>`;\nconst enlace = (texto, url) => `<a href=\"${url}\" style=\"color:#4338ca;font-weight:700;text-decoration:none\">${texto} &rarr;</a>`;\nconst dato = (k, v) => v ? `<div style=\"font-size:13px;color:#334155;margin-top:5px;line-height:1.45\"><span style=\"color:#64748b\">${k}:</span> ${v}</div>` : '';\nconst tarjeta = (titulo, cuerpo, c = 'gris') =>\n  `<div style=\"background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid ${COLOR[c][0]};border-radius:8px;padding:12px 14px;margin-bottom:10px\">` +\n  `<div style=\"font-size:14px;font-weight:700;color:#0f172a\">${titulo}</div>${cuerpo}</div>`;\nconst seccion = (titulo, contenido, c = 'gris') =>\n  `<tr><td style=\"padding:20px 28px 6px\"><div style=\"font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${COLOR[c][0]};margin-bottom:10px\">${titulo}</div>${contenido}</td></tr>`;\nconst pasos = lista => `<ol style=\"margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.6\">${lista.map(p => `<li style=\"margin-bottom:6px\">${p}</li>`).join('')}</ol>`;\nconst tabla = (cab, filas) =>\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px\">` +\n  `<tr>${cab.map((h, i) => `<th align=\"${i ? 'center' : 'left'}\" style=\"background:#1e293b;color:#ffffff;padding:8px 10px;font-weight:700\">${h}</th>`).join('')}</tr>` +\n  filas.map((f, j) => `<tr style=\"background:${j % 2 ? '#f8fafc' : '#ffffff'}\">${f.map((v, i) => `<td align=\"${i ? 'center' : 'left'}\" style=\"padding:8px 10px;border-top:1px solid #e2e8f0;color:#0f172a\">${v}</td>`).join('')}</tr>`).join('') +\n  '</table>';\n// Enlace a una pestaña de la hoja (cfg.hoja = URL de la hoja, cfg.gid = id de cada pestaña).\nconst pestaña = (cfg, nombre) => cfg.hoja && !cfg.hoja.includes('REEMPLAZAR') ? `${cfg.hoja}#gid=${cfg.gid?.[nombre] ?? 0}` : '';\nconst correoHtml = ({ etiqueta, color = 'azul', titulo, subtitulo = '', accion = '', secciones = [], pie = '', aviso = 'Correo automático del sistema de eventos de Radiopolis. No respondas a este mensaje.' }) =>\n  `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(etiqueta)}</title></head><body style=\"margin:0;padding:0;background:#f1f5f9\">` +\n  `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f1f5f9;padding:24px 10px;font-family:'Segoe UI',Arial,sans-serif\">` +\n  `<tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:620px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden\">` +\n  `<tr><td style=\"background:#1e293b;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:800\">Radiopolis <span style=\"font-weight:400;color:#cbd5e1\">&middot; De la OP al evento listo</span></td></tr>` +\n  `<tr><td style=\"background:#ffffff;padding:22px 28px 18px;border-bottom:1px solid #e2e8f0\">${chip(etiqueta, color)}` +\n  `<div style=\"font-size:21px;font-weight:800;color:#0f172a;margin-top:10px;line-height:1.3\">${titulo}</div>` +\n  (subtitulo ? `<div style=\"font-size:14px;color:#475569;margin-top:8px;line-height:1.55\">${subtitulo}</div>` : '') +\n  (accion ? `<div style=\"margin-top:18px\">${accion}</div>` : '') + `</td></tr>` +\n  secciones.filter(Boolean).join('') +\n  `<tr><td style=\"padding:18px 28px 24px;font-size:12px;color:#64748b;line-height:1.55\">${pie}${pie && aviso ? '<br><br>' : ''}${aviso}</td></tr>` +\n  `</table></td></tr></table></body></html>`;\n// ---- fin de la plantilla ----\n\n// Actualiza la fila de la OP aprobada: publicada, o de vuelta a \"Por revisar\" si faltan datos.\n// usa: _correo.js\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst v = op.ok ? $('Versionar y asignar').first().json.version : '';\nconst borradores = pestaña(cfg, 'Borradores');\nreturn [{ json: { row_number: op.row_number, numero: op.numero, version: v,\n  estado: op.ok ? 'Publicada' : 'Por revisar', motivos: op.ok ? 'Aprobada por Pauta' : op.problemas.join(' | '),\n  fecha: new Date().toISOString(),\n  mensaje: op.ok ? '' : correoHtml({\n    etiqueta: 'No se pudo publicar', color: 'rojo',\n    titulo: `La OP aprobada (${esc(op.archivo)}) volvió a Por revisar`,\n    subtitulo: 'Marcaste la OP como Aprobada, pero a la pestaña Borradores le faltan datos para publicarla.',\n    accion: borradores ? boton('Corregir en Borradores', borradores, 'rojo') : '',\n    secciones: [\n      seccion('Qué falta', op.problemas.map(p => tarjeta(esc(p), '', 'rojo')).join(''), 'rojo'),\n      seccion('Qué hacer', pasos(['Completa los datos en Borradores.', 'Vuelve a poner la OP en <b>Aprobada</b>; en menos de 5 minutos se publica.']), 'azul'),\n    ],\n  }) } }];\n"
       },
       "executeOnce": true
     },
@@ -564,9 +624,9 @@
       ],
       "parameters": {
         "sendTo": "={{ $('Configuración').first().json.cfg.correoPauta }}",
-        "subject": "={{ $json.area }} no tiene jefe activo",
-        "emailType": "text",
-        "message": "=La OP {{ $json.numero }} (v{{ $json.version }}) le asigna tareas a {{ $json.area }}, pero el área no tiene jefe activo en la hoja Usuarios. Nadie recibió el aviso.",
+        "subject": "={{ $json.asunto }}",
+        "emailType": "html",
+        "message": "={{ $json.mensaje }}",
         "options": {
           "appendAttribution": false
         }
