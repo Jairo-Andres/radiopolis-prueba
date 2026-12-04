@@ -190,8 +190,9 @@ Sirve para **validar el proceso** (qué tareas genera cada línea, qué confirma
 ```mermaid
 flowchart TB
   subgraph Usuarios
-    U1[Comercial / Pauta / BTL]
-    U2[Técnica / Radio / Digital]
+    U1[Comercial / Pauta / BTL<br/>ven valores en pesos]
+    U2[Técnica / Radio / Digital<br/>jefes y miembros, sin pesos]
+    U3[Administrador<br/>usuarios, reglas y catálogo]
   end
   subgraph Frontend
     FE[React + Vite<br/>Vercel]
@@ -214,7 +215,7 @@ flowchart TB
   CRM[CRM<br/>API futura]
   CI[GitHub Actions<br/>pruebas y despliegue]
 
-  U1 & U2 --> FE
+  U1 & U2 & U3 --> FE
   FE --> AUTH
   FE -->|supabase-js con RLS:<br/>confirmar borrador, acuses, tareas| DB
   FE -->|subir PDF y evidencias| ST
