@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { FichaLinea, ExtrasTarea } from './Ficha.jsx'
-import { puedeMarcar, AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { esJefe, RESPONSABLE_DOC, puedeMarcar, AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, docsFaltantes, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
 import Ejecucion from './Cierre.jsx'
 
-function Adjuntar({ ev, cerrar, dispatch }) {
-  const [tipo, setTipo] = useState('Cotización BTL')
+function Adjuntar({ ev, cerrar, dispatch, tipoInicial = 'Cotización BTL' }) {
+  const [tipo, setTipo] = useState(tipoInicial)
   const [archivo, setArchivo] = useState(null)
   const [resumen, setResumen] = useState('')
   const guardar = () => {
@@ -113,7 +113,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                     <li key={i} className={p.tipo}><div><b>{p.texto}</b></div>
                       {p.op ? <div className="fila-btns">
                         <button className="btn chico" onClick={() => verDoc({ kind: 'op', op: p.op, version: p.op.versiones.at(-1) })}>Ver</button>
-                        <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button></div>
+                        {esJefe(yo) ? <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button> : <span className="sub solo-jefe"><Icono n="candado" s={11} /> Lo confirma el jefe de {yo.area}</span>}</div>
                         : <button className="btn chico" onClick={() => setTab('tareas')}>Ir</button>}
                     </li>))}</ul>
                     : <p className="ok-texto"><Icono n="check" s={14} /> Confirmaste todo y terminaste tus tareas.</p>}
@@ -135,8 +135,12 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                   <Icono n="doc" s={14} /><div>{op.numero} · v{op.versiones.at(-1).v}<span className="sub">Orden de pauta · {op.cliente.split(' ')[0]}</span></div><span className="ver">Ver</span></li>)}
                 {ev.documentos.map(d => <li key={d.id} className="abrible" onClick={() => verDoc({ kind: 'doc', doc: d })}>
                   <Icono n="doc" s={14} /><div>{d.nombre}<span className="sub">{d.tipo} · {fecha(d.fecha)}</span></div><span className="ver">Ver</span></li>)}
-                {!ev.documentos.some(d => d.tipo === 'Cotización BTL') && <li className="falta"><Icono n="alerta" s={14} /><div>Falta la cotización de BTL</div></li>}
-                {!ev.documentos.some(d => d.tipo === 'Orden del cliente') && <li className="falta"><Icono n="alerta" s={14} /><div>Falta la orden del cliente</div></li>}
+                {docsFaltantes(ev).map(tipo => {
+                  const resp = RESPONSABLE_DOC[tipo], mio = yo.area === resp
+                  return <li key={tipo} className="falta"><Icono n="alerta" s={14} /><div>Falta: {tipo.toLowerCase()}<span className="sub">{mio ? 'Te toca adjuntarlo' : `Lo adjunta ${resp}`}</span></div>
+                    {mio ? <button className="btn chico primario" onClick={() => setAdjuntar(tipo)}>Adjuntar</button>
+                      : (yo.rol === 'admin' || ['Pauta', 'Comercial'].includes(yo.area)) && <button className="btn chico" onClick={() => dispatch({ type: 'pedirDoc', eventoId: ev.id, tipo })}>Pedir a {resp}</button>}</li>
+                })}
               </ul>
             </div>
           </aside>
@@ -182,7 +186,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                 <li key={p.op.numero} className={p.tipo}><div><b>{p.texto}</b><span className="sub">{p.op.cliente}</span></div>
                   <div className="fila-btns">
                     <button className="btn chico" onClick={() => verDoc({ kind: 'op', op: p.op, version: p.op.versiones.at(-1) })}>Ver OP</button>
-                    <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button>
+                    {esJefe(yo) ? <button className={`btn chico ${p.tipo === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: p.op.numero, v: p.op.versiones.at(-1).v })}>Confirmar</button> : <span className="sub solo-jefe"><Icono n="candado" s={11} /> Lo confirma el jefe de {yo.area}</span>}
                   </div></li>))}</ul>}
               {misTareas.length > 0
                 ? <p className="sub">{misTareas.filter(t => ev.hechas[t.id]).length} de {misTareas.length} tareas hechas. Las marcas abajo, en el grupo de tu área{porConfirmar.length ? ', después de confirmar el recibido de su OP' : ''}.</p>
@@ -257,7 +261,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
       )}
 
       {reabrir && <ReabrirTarea {...reabrir} dispatch={dispatch} cerrar={() => setReabrir(null)} />}
-      {adjuntar && <Adjuntar ev={ev} cerrar={() => setAdjuntar(false)} dispatch={dispatch} />}
+      {adjuntar && <Adjuntar ev={ev} tipoInicial={typeof adjuntar === 'string' ? adjuntar : undefined} cerrar={() => setAdjuntar(false)} dispatch={dispatch} />}
     </>
   )
 }

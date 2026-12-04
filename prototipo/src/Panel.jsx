@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, HOY, areasDeLinea, cuando, diasHasta, docsFaltantes, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { AREAS, HOY, areasDeLinea, cuando, diasHasta, docsFaltantes, RESPONSABLE_DOC, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, Cuenta, ESTADOS, Estado, Icono } from './ui.jsx'
 
 const enRiesgo = ev => diasHasta(ev.inicio) <= 3 && AREAS.some(a => ['pendiente', 'cambio'].includes(estadoArea(ev, a).estado))
@@ -175,7 +175,9 @@ export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, 
               <h3><Icono n="engranaje" /> Calidad de la información</h3>
               <ul className="simple calidad">
                 {sinRegla > 0 && <li className="mal"><Icono n="alerta" s={13} />{sinRegla} líneas de OP no tienen regla de asignación</li>}
-                {conFaltantes.map(ev => <li key={ev.id} className="medio" onClick={() => abrir(ev.id)}><Icono n="doc" s={13} />{ev.nombre}: falta {docsFaltantes(ev).join(' y ')}</li>)}
+                {conFaltantes.map(ev => <li key={ev.id} className="medio con-acciones"><Icono n="doc" s={13} />
+                  <div><a onClick={() => abrir(ev.id)}>{ev.nombre}</a>: falta {docsFaltantes(ev).join(' y ').toLowerCase()}
+                    <div className="fila-btns">{docsFaltantes(ev).map(t => <button key={t} className="btn chico" onClick={() => dispatch({ type: 'pedirDoc', eventoId: ev.id, tipo: t })}>Pedir a {RESPONSABLE_DOC[t]}</button>)}</div></div></li>)}
                 {eventos.filter(ev => !ev.ops.length).map(ev => <li key={ev.id} className="medio"><Icono n="calendario" s={13} />{ev.nombre}: sin OP cargadas</li>)}
                 {!sinRegla && !conFaltantes.length && <li className="bien"><Icono n="check" s={13} />Sin problemas detectados</li>}
               </ul>

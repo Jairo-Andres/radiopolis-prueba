@@ -378,6 +378,8 @@ export const cumplimiento = ev => { const ls = lineasEjecucion(ev); return ls.le
 export const horasEntre = (a, b) => Math.max(0, (new Date(b.replace(' ', 'T')) - new Date(a.replace(' ', 'T'))) / 3600000)
 export const publicadaEn = v => `${v.fecha} ${v.publicada || '08:00'}`
 
+// Quién adjunta cada documento del evento (supuesto: validar)
+export const RESPONSABLE_DOC = { 'Cotización BTL': 'BTL', 'Orden del cliente': 'Comercial' }
 export const docsFaltantes = ev => ev.ops.length ? ['Cotización BTL', 'Orden del cliente'].filter(t => !ev.documentos.some(d => d.tipo === t)) : []
 export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()
 

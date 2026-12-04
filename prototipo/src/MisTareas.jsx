@@ -17,7 +17,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
         <div className="intro-num"><b>{porConfirmar}</b><span>OP por confirmar</span></div>
         <div className="intro-num"><b>{pendientes}</b><span>tareas pendientes</span></div>
         <div><b>Cómo usar esta vista</b>
-          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea antes de su fecha límite{esJefe(yo) ? ' y asigna quién la hace' : ''}; el evento pasa a “Lista” para tu área.</span>
+          <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) {esJefe(yo) ? 'Pulsa “Confirmar recibido”' : 'Tu jefe confirma el recibido'}: queda registro de qué versión vio {area} y cuándo. 3) Marca cada tarea antes de su fecha límite{esJefe(yo) ? ' y asigna quién la hace' : ''}; el evento pasa a “Lista” para tu área.</span>
           {!esJefe(yo) && <span className="sub"><Icono n="candado" s={11} /> Quién hace cada tarea y su fecha límite los define el jefe de {area}. Solo puedes marcar las que te asignó.</span>}</div>
       </div>
       {visibles.map(ev => (
@@ -54,6 +54,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                   <button className="btn" onClick={() => verDoc({ kind: 'op', op, version: vs.at(-1) })}><Icono n="doc" s={13} />Ver OP</button>
                   {estado === 'lista'
                     ? <span className="badge lista"><Icono n="check" s={12} />Recibido v{ult}</span>
+                    : !esJefe(yo) ? <span className="sub solo-jefe"><Icono n="candado" s={11} /> {estado === 'cambio' ? `Hay v${ult}: ` : ''}lo confirma el jefe de {area}</span>
                     : <button className={`btn ${estado === 'cambio' ? 'ambar' : 'primario'}`} onClick={() => dispatch({ type: 'acusar', eventoId: ev.id, op: op.numero, v: ult })}>
                         {estado === 'cambio' ? `Confirmar v${ult}` : 'Confirmar recibido'}</button>}
                 </div>

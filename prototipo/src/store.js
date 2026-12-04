@@ -59,6 +59,8 @@ export function reducer(s, a) {
       return { ...s, usuarioId: a.id }
 
     case 'acusar': {
+      // El recibido es del área: lo da su jefe (queda a su nombre en la auditoría)
+      if (!yo.area || !esJefe(yo)) return s
       const n = editarEvento(s, a.eventoId, e => ({ ...e, acuses: { ...e.acuses, [yo.area]: { ...e.acuses[yo.area], [a.op]: a.v } },
         acuseFechas: { ...e.acuseFechas, [yo.area]: { ...e.acuseFechas?.[yo.area], [a.op]: ahora() } } }))
       return conAuditoria(n, yo.nombre, 'Confirmó recibido', `${a.op} v${a.v} · ${ev.nombre}`)
@@ -69,6 +71,12 @@ export function reducer(s, a) {
       const n = editarEvento(s, a.eventoId, e => ({ ...e, notasTarea: { ...e.notasTarea, [a.tarea.id]: [...(e.notasTarea?.[a.tarea.id] || []), x] } }))
       const n2 = a.tarea.area !== yo.area ? notificar(n, [a.tarea.area], ev.id, `${yo.nombre} dejó una nota en “${a.tarea.desc.toLowerCase()}” (${ev.nombre}).`, 'info') : n
       return conAuditoria(n2, yo.nombre, `Nota en tarea (${{ hecho: 'lo que se hizo', cambio: 'cambio solicitado' }[a.tipo] || 'aclaración'})`, `${a.tarea.desc.toLowerCase()} · ${ev.nombre}: ${a.texto}`)
+    }
+
+    case 'pedirDoc': {
+      const area = { 'Cotización BTL': 'BTL', 'Orden del cliente': 'Comercial' }[a.tipo]
+      const n = notificar(s, [area], ev.id, `${yo.nombre} pide adjuntar la ${a.tipo.toLowerCase()} de ${ev.nombre}.`, 'recordatorio')
+      return conAuditoria(n, yo.nombre, 'Pidió documento', `${a.tipo} a ${area} · ${ev.nombre}`)
     }
 
     case 'ficha': {
