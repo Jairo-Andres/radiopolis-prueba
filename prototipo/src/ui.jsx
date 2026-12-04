@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { areasDeLinea, diffLineas, fecha, pesos } from './data.js'
+import { AREAS, areasDeLinea, diffLineas, fecha, opsDeArea, pesos } from './data.js'
 
 const PATHS = {
   panel: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
@@ -30,6 +30,11 @@ const PATHS = {
   externo: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3',
   enviar: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
   campana: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  descargar: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  luna: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  salir: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  ojo: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
 }
 export const Icono = ({ n, s = 16 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[n]} /></svg>
@@ -90,10 +95,10 @@ export function Lineas({ lineas, verValores }) {
       <tbody>{lineas.map((l, i) => {
         const areas = areasDeLinea(l)
         return (
-          <tr key={i}>
+          <tr key={i} className={l.dudosa ? 'dudosa' : ''}>
             <td><b className="cap">{l.formato.toLowerCase()}</b>{l.dur ? <span className="sub"> · {l.dur} s</span> : ''}</td>
             <td>{l.medio}<span className="sub cap">{l.programa.toLowerCase()}</span></td>
-            <td className="num">{l.cant.toLocaleString('es-CO')}</td>
+            <td className="num">{l.dudosa && <span className="chip-duda" title="La IA no está segura de este valor">?</span>}{l.cant.toLocaleString('es-CO')}</td>
             <td>{areas.length ? areas.map(a => <span key={a} className="tag">{a}</span>) : <span className="tag falta">Sin regla</span>}</td>
             {verValores && <td className="num">{pesos(l.neto)}</td>}
           </tr>)
@@ -103,7 +108,7 @@ export function Lineas({ lineas, verValores }) {
 }
 
 /* ---------- Visor de documentos ---------- */
-export function HojaOP({ op, version, verValores }) {
+export function HojaOP({ op, version, verValores, subtotalPDF }) {
   const neto = version.lineas.reduce((s, l) => s + l.neto, 0)
   return (
     <div className="hoja">
@@ -114,7 +119,7 @@ export function HojaOP({ op, version, verValores }) {
         <dt>Asignado a</dt><dd>{op.ejecutivo}</dd><dt>Periodo</dt><dd>{op.periodo}</dd>
       </dl>
       <Lineas lineas={version.lineas} verValores={verValores} />
-      {verValores && <p className="num"><b>Subtotal neto {pesos(neto)}</b></p>}
+      {verValores && <p className="num"><b>Subtotal neto {pesos(neto)}</b>{subtotalPDF != null && subtotalPDF !== neto && <span className="error-campo"><br />El PDF dice {pesos(subtotalPDF)}: no cuadra</span>}</p>}
       <p className="hoja-obs"><b>Observaciones:</b> {version.nota || '—'}</p>
     </div>
   )
@@ -140,7 +145,7 @@ export function HojaDoc({ doc, verValores }) {
   )
 }
 
-export function Visor({ doc, cerrar, verValores }) {
+export function Visor({ doc, cerrar, verValores, puedeVerValores }) {
   const esOP = doc.kind === 'op'
   const conValores = esOP || doc.doc.conValores
   const pdf = esOP ? doc.version.pdf : doc.doc.pdf
@@ -159,7 +164,7 @@ export function Visor({ doc, cerrar, verValores }) {
       <div className="modal-cuerpo">
         {modo === 'sistema' && (esOP ? <HojaOP op={doc.op} version={doc.version} verValores={verValores} /> : <HojaDoc doc={doc.doc} verValores={verValores} />)}
         {modo === 'pdf' && (
-          bloqueado ? <div className="vacio-doc"><Icono n="candado" s={28} /><b>El PDF original incluye valores en pesos</b><span className="sub">Solo Comercial, Pauta y BTL lo pueden abrir. Tu área ve los datos leídos por el sistema, sin valores.</span><button className="btn" onClick={() => setModo('sistema')}>Ver datos sin valores</button></div>
+          bloqueado ? <div className="vacio-doc"><Icono n="candado" s={28} /><b>El PDF original incluye valores en pesos</b><span className="sub">{puedeVerValores ? 'Tienes los valores ocultos. Actívalos en “Mostrar valores en pesos” del menú lateral para abrirlo.' : 'Solo Comercial, Pauta y BTL lo pueden abrir. Tu área ve los datos leídos por el sistema, sin valores.'}</span><button className="btn" onClick={() => setModo('sistema')}>Ver datos sin valores</button></div>
             : src ? <iframe title={titulo} src={src} />
             : <div className="vacio-doc"><Icono n="doc" s={28} /><b>Este documento no tiene PDF</b><span className="sub">Los PDF que adjuntas en la demo solo viven mientras la pestaña esté abierta.</span></div>
         )}
@@ -219,4 +224,30 @@ export function CambiosVersion({ de, a, titulo, miArea }) {
       {a.nota && <p className="cambios-nota"><b>Observación de la OP:</b> {a.nota}</p>}
     </div>
   )
+}
+
+/* ---------- Exportar a CSV (se abre en Excel o Google Sheets) ---------- */
+export function descargarCSV(nombre, filas) {
+  const celda = v => { const x = String(v ?? ''); return /[;"\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x }
+  const csv = '\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n') // BOM y ; para que Excel en español lo abra bien
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = nombre
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+// Filas de "quién recibió qué y cuándo" para uno o varios eventos
+export function filasConfirmaciones(eventos) {
+  const filas = [['Evento', 'Fecha del evento', 'OP', 'Cliente', 'Versión vigente', 'Publicada', 'Área', 'Versión confirmada', 'Confirmó el', 'Estado']]
+  for (const ev of eventos) for (const op of ev.ops) {
+    const ult = op.versiones.at(-1)
+    for (const area of AREAS) {
+      if (!opsDeArea(ev, area).includes(op)) continue
+      const v = ev.acuses[area]?.[op.numero], cuando = ev.acuseFechas?.[area]?.[op.numero]
+      filas.push([ev.nombre, ev.inicio, op.numero, op.cliente, `v${ult.v}`, `${ult.fecha}${ult.publicada ? ` ${ult.publicada}` : ''}`, area,
+        v ? `v${v}` : '', cuando || '', !v ? 'Sin confirmar' : v < ult.v ? 'Confirmó una versión vieja' : 'Confirmó la vigente'])
+    }
+  }
+  return filas
 }

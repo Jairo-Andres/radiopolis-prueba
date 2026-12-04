@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { AREAS, PERMISOS, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
-import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal } from './ui.jsx'
+import { AREAS, AREAS_CON_VALORES, PERMISOS, PLANTILLAS, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
 import { MetaTarea } from './Plazos.jsx'
 import Ejecucion from './Cierre.jsx'
@@ -35,8 +35,9 @@ function Adjuntar({ ev, cerrar, dispatch }) {
   )
 }
 
-export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irConversacion }) {
-  const [tab, setTab] = useState('resumen')
+export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irConversacion, tabInicial = 'resumen' }) {
+  const [tab, setTab] = useState(tabInicial)
+  const textoOculto = AREAS_CON_VALORES.includes(yo.area) ? 'Ocultaste los valores (actívalos en el menú lateral)' : 'Valores visibles solo para Comercial, Pauta y BTL'
   const [adjuntar, setAdjuntar] = useState(false)
   const [recordados, setRecordados] = useState([])
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
@@ -57,13 +58,13 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
         <div className="hero-info">
           <h1>{ev.nombre}</h1>
           <span className="meta"><Icono n="calendario" s={14} />{fecha(ev.inicio)} – {fecha(ev.fin)}<Icono n="lugar" s={14} />{ev.lugar}<Icono n="usuario" s={14} />Responsable: {ev.responsable}</span>
-          <div className="chips">{ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
+          <div className="chips">{PLANTILLAS[ev.tipo] && <span className="chip tipo"><Icono n="tareas" s={12} />{PLANTILLAS[ev.tipo].nombre}</span>}{ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
             {!ev.ops.length && <span className="chip gris">Sin patrocinadores todavía</span>}</div>
         </div>
         <div className="hero-dato"><Anillo valor={listas} total={activas.length} /><span className="sub">áreas listas</span></div>
         <div className="hero-dato">
           {verValores ? <><b>{pesos(total)}</b><span className="sub">valor neto vendido</span></>
-            : <><Icono n="candado" s={20} /><span className="sub">Valores ocultos<br />para tu área</span></>}
+            : <><Icono n="candado" s={20} /><span className="sub">{AREAS_CON_VALORES.includes(yo.area) ? <>Valores<br />ocultos</> : <>Valores ocultos<br />para tu área</>}</span></>}
         </div>
       </div>
 
@@ -157,7 +158,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
             <div className="op-pie">
               <span className="sub">Observaciones: {ult.nota}</span>
               {verValores ? <b>Total neto {pesos(ult.lineas.reduce((s, l) => s + l.neto, 0))}</b>
-                : <span className="sub"><Icono n="candado" s={12} /> Valores visibles solo para Comercial, Pauta y BTL</span>}
+                : <span className="sub"><Icono n="candado" s={12} /> {textoOculto}</span>}
             </div>
           </div>)
       }) : <div className="caja vacio-doc"><Icono n="doc" s={24} /><b>Este evento aún no tiene órdenes de pauta</b></div>)}
@@ -167,7 +168,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
         const misTareas = tareas.filter(t => t.area === yo.area)
         const porConfirmar = participa ? pendientesDeArea(ev, yo.area).filter(p => p.op) : []
         const orden = participa ? [yo.area, ...AREAS.filter(a => a !== yo.area)] : AREAS
-        const confirmada = t => ev.acuses[t.area]?.[t.op] === ev.ops.find(o => o.numero === t.op).versiones.at(-1).v
+        const confirmada = t => tareaDesbloqueada(ev, t)
         return <>
           {participa && (
             <div className={`caja tu-parte ${!porConfirmar.length && misTareas.every(t => ev.hechas[t.id]) ? 'caja-ok' : ''}`}>
@@ -185,7 +186,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
             </div>)}
 
           <div className="caja">
-            <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación. <b>Cada área marca solo las suyas</b>; las de otras áreas aparecen para que veas cómo van. Pauta puede ajustar fechas límite y responsables.</p>
+            <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación{PLANTILLAS[ev.tipo] ? <>, más las de la plantilla <b>{PLANTILLAS[ev.tipo].nombre}</b> (marcadas “Plantilla”)</> : ''}. <b>Cada área marca solo las suyas</b>; las de otras áreas aparecen para que veas cómo van. Pauta puede ajustar fechas límite y responsables.</p>
             {orden.map(a => {
               const ts = tareas.filter(t => t.area === a)
               if (!ts.length) return null
@@ -202,14 +203,14 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                         {mia
                           ? <label className={`check ${hecha ? 'hecha' : ''}`}>
                               <input type="checkbox" checked={hecha} disabled={bloqueada} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
-                              <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                              <span className="cap">{t.desc.toLowerCase()}</span><span className={`tag ${t.op ? '' : 'tag-plantilla'}`}>{t.op || 'Plantilla'}</span>
                             </label>
                           : <div className={`check solo-lectura ${hecha ? 'hecha' : ''}`}>
                               <span className={`estado-icono ${hecha ? 'ok' : ''}`}>{hecha && <Icono n="check" s={11} />}</span>
-                              <span className="cap">{t.desc.toLowerCase()}</span><span className="tag">{t.op}</span>
+                              <span className="cap">{t.desc.toLowerCase()}</span><span className={`tag ${t.op ? '' : 'tag-plantilla'}`}>{t.op || 'Plantilla'}</span>
                             </div>}
                         <span className="meta-tarea">
-                          {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op}</span>}
+                          {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op || 'tus OP'}</span>}
                           <MetaTarea ev={ev} t={t} usuarios={s.usuarios} editable={mia || yo.area === 'Pauta'} dispatch={dispatch} />
                         </span>
                       </div>)
@@ -233,15 +234,17 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
 
       {tab === 'acuses' && (
         <div className="caja">
-          <p className="sub">Cada área confirma la versión que recibió. Una versión vieja significa que todavía no conoce el último cambio.</p>
+          <div className="caja-cab"><p className="sub">Cada área confirma la versión que recibió. Una versión vieja significa que todavía no conoce el último cambio. Debajo de cada estado va la fecha y hora en que confirmó.</p>
+            {ev.ops.length > 0 && <button className="btn" onClick={() => descargarCSV(`confirmaciones-${ev.nombre.toLowerCase().replace(/\s+/g, '-')}.csv`, filasConfirmaciones([ev]))}><Icono n="descargar" s={14} />Exportar CSV</button>}</div>
           {ev.ops.length ? <div className="tabla"><table>
             <thead><tr><th>Área</th>{ev.ops.map(o => <th key={o.numero}>{o.numero} <span className="sub">vigente v{o.versiones.at(-1).v}</span></th>)}</tr></thead>
             <tbody>{AREAS.map(a => <tr key={a}><td><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span></td>{ev.ops.map(o => {
               const v = ev.acuses[a]?.[o.numero], ult = o.versiones.at(-1)
               if (!opsDeArea(ev, a).includes(o)) return <td key={o.numero} className="sub">No le aplica</td>
               return <td key={o.numero}>{!v ? <Estado e={{ estado: 'pendiente' }} />
-                : v < ult.v ? <span className="badge cambio"><Icono n="cambio" s={12} />Vio v{v}</span>
-                : <span className="badge lista"><Icono n="check" s={12} />Confirmó v{v}</span>}</td>
+                : <>{v < ult.v ? <span className="badge cambio"><Icono n="cambio" s={12} />Vio v{v}</span>
+                : <span className="badge lista"><Icono n="check" s={12} />Confirmó v{v}</span>}
+                  {ev.acuseFechas?.[a]?.[o.numero] && <span className="sub">{fecha(ev.acuseFechas[a][o.numero])} · {ev.acuseFechas[a][o.numero].slice(11)}</span>}</>}</td>
             })}</tr>)}</tbody>
           </table></div> : <p className="sub">Sin OP todavía.</p>}
         </div>

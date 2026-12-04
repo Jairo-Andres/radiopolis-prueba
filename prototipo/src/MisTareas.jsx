@@ -1,4 +1,4 @@
-import { diasHasta, diffLineas, estadoArea, fecha, opsDeArea, tareasDeEvento } from './data.js'
+import { PLANTILLAS, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { MetaTarea } from './Plazos.jsx'
 
@@ -55,6 +55,26 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
               </div>
             )
           })}
+          {(() => {
+            const pl = tareasDeEvento(ev).filter(t => t.area === area && !t.op)
+            if (!pl.length) return null
+            const libre = tareaDesbloqueada(ev, pl[0])
+            return (
+              <div className={`tarea plantilla ${pl.every(t => ev.hechas[t.id]) ? 'lista' : ''}`}>
+                <div className="tarea-info">
+                  <b><Icono n="tareas" s={14} /> Tareas de {PLANTILLAS[ev.tipo].nombre.toLowerCase()}</b>
+                  <span className="sub">No salen de la OP sino del tipo de evento. {libre ? '' : 'Confirma primero el recibido de tus OP.'}</span>
+                  {pl.map(t => (
+                    <div key={t.id} className="fila-tarea">
+                      <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
+                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                        <span className="cap">{t.desc.toLowerCase()}</span><span className="tag tag-plantilla">Plantilla</span>
+                      </label>
+                      <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
+                    </div>))}
+                </div>
+              </div>)
+          })()}
         </div>
       ))}
       {!visibles.length && <div className="caja vacio-doc"><Icono n="check" s={24} /><b>Tu área no participa en ningún evento próximo</b></div>}

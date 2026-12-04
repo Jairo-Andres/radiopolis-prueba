@@ -207,6 +207,8 @@ erDiagram
   EJECUCIONES ||--o{ EVIDENCIAS : respalda
   USUARIOS ||--o{ EVIDENCIAS : sube
   REGLAS_AREA }o--|| AREAS : asigna
+  PLANTILLAS_TAREA }o--|| AREAS : asigna
+  PLANTILLAS_TAREA ||--o{ TAREAS : genera
 
   AREAS {
     int id PK
@@ -232,6 +234,7 @@ erDiagram
   EVENTOS {
     int id PK
     text nombre
+    text tipo "concierto, feria, carrera, otro"
     date fecha_inicio
     date fecha_fin
     date montaje
@@ -264,7 +267,7 @@ erDiagram
     timestamptz publicada_en
     text estado
     text pdf_path
-    jsonb extraccion
+    jsonb extraccion "incluye la confianza por campo"
     numeric confianza
     uuid confirmada_por FK
   }
@@ -279,11 +282,18 @@ erDiagram
     numeric tarifa
     numeric valor_neto
   }
+  PLANTILLAS_TAREA {
+    int id PK
+    text tipo_evento
+    int area_id FK
+    text descripcion
+  }
   TAREAS {
     int id PK
     int evento_id FK
     int area_id FK
-    int op_linea_id FK
+    int op_linea_id FK "null si viene de plantilla"
+    int plantilla_id FK
     text descripcion
     text estado
     date fecha_limite "por defecto según el área"

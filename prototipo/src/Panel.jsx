@@ -18,7 +18,7 @@ function Kpi({ icono, valor, label, nota, tono = '', activo, onClick }) {
   )
 }
 
-function FilaEvento({ ev, yo, perfil, abrir }) {
+function FilaEvento({ ev, yo, perfil, abrir, verValores }) {
   const est = AREAS.map(a => ({ a, e: estadoArea(ev, a) })).filter(x => x.e.estado !== 'na')
   const listas = est.filter(x => x.e.estado === 'lista').length
   const mio = yo.area && estadoArea(ev, yo.area)
@@ -30,7 +30,7 @@ function FilaEvento({ ev, yo, perfil, abrir }) {
         <div className="fila-titulo"><b>{ev.nombre}</b>{ev.cerrado && <span className="badge lista">Cerrado</span>}{perfil === 'operativo' && mio && <span className="tu-estado">Tu área: <Estado e={mio} /></span>}</div>
         <p className="resumen">{ev.descripcion}</p>
         <span className="meta"><Icono n="calendario" s={13} />{fecha(ev.inicio)}{ev.fin !== ev.inicio && ` – ${fecha(ev.fin)}`} ({cuando(diasHasta(ev.inicio))})<Icono n="lugar" s={13} />{ev.lugar}
-          {perfil === 'comercial' ? <><Icono n="rayo" s={13} />{pesos(valor)}</> : <><Icono n="doc" s={13} />{ev.ops.length} OP · {ev.documentos.length} docs</>}</span>
+          {perfil === 'comercial' && verValores ? <><Icono n="rayo" s={13} />{pesos(valor)}</> : <><Icono n="doc" s={13} />{ev.ops.length} OP · {ev.documentos.length} docs</>}</span>
         <div className="puntos">
           {est.length ? est.map(x => <span key={x.a} className={`punto ${x.e.estado} ${x.a === yo.area ? 'yo' : ''}`} title={`${x.a}: ${ESTADOS[x.e.estado].label}`}>{iniciales(x.a)}</span>)
             : <span className="sub">Sin OP cargadas todavía</span>}
@@ -42,7 +42,7 @@ function FilaEvento({ ev, yo, perfil, abrir }) {
   )
 }
 
-export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTareas }) {
+export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, crear, irTareas }) {
   const perfil = perfilDe(yo)
   const { eventos } = s
   const [q, setQ] = useState('')
@@ -78,7 +78,7 @@ export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTar
       <Kpi key="4" icono="check" valor={eventos.filter(lista).length} label="Eventos listos" nota="Todas las áreas listas" tono="verde" activo={filtro === 'listos'} onClick={() => toggle('listos')} />,
     ],
     comercial: [
-      <Kpi key="1" icono="rayo" valor={pesos(valorTotal).replace('$ ', '$')} label="Valor neto vendido" nota="Eventos próximos" />,
+      <Kpi key="1" icono="rayo" valor={verValores ? pesos(valorTotal).replace('$ ', '$') : '•••'} label="Valor neto vendido" nota={verValores ? 'Eventos próximos' : 'Valores ocultos'} />,
       <Kpi key="2" icono="usuario" valor={clientes.size} label="Clientes patrocinando" nota={`En ${eventos.filter(e => e.ops.length).length} eventos`} />,
       <Kpi key="3" icono="alerta" valor={eventos.filter(enRiesgo).length} label="Eventos en riesgo" nota="Lo que se vendió podría no ejecutarse" tono="rojo" activo={filtro === 'riesgo'} onClick={() => toggle('riesgo')} />,
       <Kpi key="4" icono="doc" valor={eventos.filter(ev => ev.ops.length && !ev.documentos.some(d => d.tipo === 'Orden del cliente')).length} label="Sin orden del cliente" nota="Comercial debe adjuntarla" tono="ambar" activo={filtro === 'docs'} onClick={() => toggle('docs')} />,
@@ -122,7 +122,7 @@ export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTar
           </div>
           {hayFiltros && <p className="sub filtros-activos">Mostrando {visibles.length} de {eventos.length} eventos · <a onClick={() => { setFiltro('todos'); setQ('') }}>Quitar filtros</a></p>}
           <div className="lista-eventos">
-            {visibles.map(ev => <FilaEvento key={ev.id} ev={ev} yo={yo} perfil={perfil} abrir={abrir} />)}
+            {visibles.map(ev => <FilaEvento key={ev.id} ev={ev} yo={yo} perfil={perfil} abrir={abrir} verValores={verValores} />)}
             {!visibles.length && <div className="caja vacio-doc"><Icono n={hayFiltros ? 'buscar' : 'check'} s={24} /><b>{hayFiltros ? 'No hay eventos con esos filtros' : 'No hay eventos para mostrar'}</b></div>}
           </div>
           <p className="leyenda">{['lista', 'proceso', 'pendiente', 'cambio'].map(k => <span key={k}><span className={`punto mini ${k}`} />{ESTADOS[k].label}</span>)}
@@ -146,7 +146,7 @@ export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTar
 
           {(perfil === 'coordinador' || perfil === 'comercial') && (
             <div className="caja">
-              <h3><Icono n="alerta" /> {perfil === 'coordinador' ? 'Áreas por perseguir' : 'Riesgos de ejecución'}</h3>
+              <h3><Icono n="alerta" /> {perfil === 'coordinador' ? 'Recordatorio por áreas' : 'Riesgos de ejecución'}</h3>
               <p className="sub">{perfil === 'coordinador' ? 'Áreas que no han confirmado la OP vigente. El recordatorio les llega como notificación.' : 'Áreas que aún no confirman lo que vendiste.'}</p>
               {!porPerseguir.length && <p className="ok-texto"><Icono n="check" s={14} /> Todas las áreas confirmaron.</p>}
               <ul className="atencion">
@@ -167,7 +167,7 @@ export default function Panel({ s, yo, dispatch, abrir, puedeCrear, crear, irTar
               <ul className="docs">{eventos.flatMap(ev => ev.ops.map(op => ({ ev, op }))).map(({ ev, op }) => (
                 <li key={op.numero} className="abrible" onClick={() => abrir(ev.id)}>
                   <Icono n="doc" s={14} /><div>{op.cliente}<span className="sub">{op.numero} · {ev.nombre}</span></div>
-                  <span className="sub nowrap">{pesos(op.versiones.at(-1).lineas.reduce((t, l) => t + l.neto, 0))}</span></li>))}</ul>
+                  {verValores && <span className="sub nowrap">{pesos(op.versiones.at(-1).lineas.reduce((t, l) => t + l.neto, 0))}</span>}</li>))}</ul>
             </div>)}
 
           {perfil === 'admin' && <>

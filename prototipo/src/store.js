@@ -40,7 +40,18 @@ export function reducer(s, a) {
   const ev = a.eventoId && s.eventos.find(e => e.id === a.eventoId)
   switch (a.type) {
     case 'reiniciar':
-      return { ...estadoInicial, usuarioId: s.usuarioId }
+      return { ...estadoInicial, usuarioId: s.usuarioId, sesion: s.sesion }
+
+    // Ingreso simulado con Google: en producción, Supabase Auth con Google OAuth restringido al dominio corporativo
+    case 'iniciarSesion': {
+      const u = s.usuarios.find(x => x.id === a.id)
+      return conAuditoria({ ...s, usuarioId: a.id, sesion: true }, u.nombre, 'Inició sesión', `Google · ${u.email}`)
+    }
+    case 'cerrarSesion':
+      return conAuditoria({ ...s, sesion: false }, yo.nombre, 'Cerró sesión', yo.email)
+
+    case 'valoresOcultos':
+      return { ...s, valoresOcultos: { ...s.valoresOcultos, [yo.id]: a.ocultos } }
 
     case 'cambiarUsuario':
       return { ...s, usuarioId: a.id }
@@ -82,7 +93,8 @@ export function reducer(s, a) {
       const n2 = notificar(n, areas, ev.id, existente
         ? `${a.op.numero} cambió a una nueva versión en ${ev.nombre}. Revisa qué cambió y confirma.`
         : `Nueva ${a.op.numero} (${a.op.cliente}) en ${ev.nombre}. Confirma el recibido y revisa tus tareas.`, existente ? 'cambio' : 'nueva')
-      return conAuditoria(n2, yo.nombre, existente ? 'Publicó versión' : 'Publicó OP', `${a.op.numero} → ${ev.nombre}`)
+      const n3 = a.correccion ? conAuditoria(n2, yo.nombre, 'Corrigió lectura de la IA', `${a.op.numero} · ${a.correccion} · ${ev.nombre}`) : n2
+      return conAuditoria(n3, yo.nombre, existente ? 'Publicó versión' : 'Publicó OP', `${a.op.numero} → ${ev.nombre}`)
     }
 
     case 'recordar': {

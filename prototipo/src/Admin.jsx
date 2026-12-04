@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { AREAS, AREAS_CON_VALORES, PERMISOS, QUE_HACE, areasDeLinea, iniciales } from './data.js'
-import { Confirmar, Icono, Modal } from './ui.jsx'
+import { AREAS, AREAS_CON_VALORES, PERMISOS, PLANTILLAS, PLAZOS, QUE_HACE, areasDeLinea, iniciales } from './data.js'
+import { Confirmar, Icono, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 
 const VACIO_U = { nombre: '', email: '', area: 'Pauta', rol: 'usuario', activo: true }
 
@@ -62,16 +62,22 @@ export default function Admin({ estado, dispatch }) {
   const [editU, setEditU] = useState(null)
   const [editR, setEditR] = useState(null)
   const [filtroAud, setFiltroAud] = useState('')
+  const [eventoAud, setEventoAud] = useState('')
   const [borrar, setBorrar] = useState(null)
   const { usuarios, reglas, auditoria } = estado
   const lineasPrueba = [...new Map(estado.eventos.flatMap(e => e.ops.flatMap(o => o.versiones.at(-1).lineas))
     .map(l => [`${l.medio}|${l.programa}|${l.formato}`, l])).values()]
-  const aud = auditoria.filter(a => !filtroAud || `${a.usuario} ${a.accion} ${a.detalle}`.toLowerCase().includes(filtroAud.toLowerCase()))
+  const evAud = estado.eventos.find(e => e.id === Number(eventoAud))
+  // Una entrada es del evento si menciona su nombre o el número de una de sus OP
+  const delEvento = a => !evAud || a.detalle.includes(evAud.nombre) || evAud.ops.some(o => a.detalle.includes(o.numero))
+  const aud = auditoria.filter(a => delEvento(a) && (!filtroAud || `${a.usuario} ${a.accion} ${a.detalle}`.toLowerCase().includes(filtroAud.toLowerCase())))
+  const exportarAud = () => descargarCSV(`auditoria${evAud ? '-' + evAud.nombre.toLowerCase().replace(/\s+/g, '-') : ''}.csv`,
+    [['Fecha', 'Usuario', 'Acción', 'Detalle'], ...aud.map(a => [a.fecha, a.usuario, a.accion, a.detalle])])
 
   return (
     <>
       <div className="tabs">
-        {[['usuarios', `Usuarios · ${usuarios.length}`], ['areas', 'Áreas y permisos'], ['reglas', `Reglas de asignación · ${reglas.length}`], ['auditoria', `Auditoría · ${auditoria.length}`]].map(([k, t]) =>
+        {[['usuarios', `Usuarios · ${usuarios.length}`], ['areas', 'Áreas y permisos'], ['reglas', `Reglas de asignación · ${reglas.length}`], ['plantillas', 'Plantillas por tipo'], ['auditoria', `Auditoría · ${auditoria.length}`]].map(([k, t]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
       </div>
 
@@ -141,14 +147,31 @@ export default function Admin({ estado, dispatch }) {
           </aside>
         </div>)}
 
+      {tab === 'plantillas' && (
+        <div className="caja">
+          <p className="sub">Tareas que se suman a cada evento según su tipo, además de las que salen de las líneas de la OP. Solo aplican a las áreas que participan en el evento y usan su fecha límite normal. En producción el administrador las edita aquí.</p>
+          <div className="plantillas">{Object.entries(PLANTILLAS).map(([k, p]) => (
+            <div key={k} className="plantilla">
+              <h3><Icono n="tareas" />{p.nombre}<span className="sub">{estado.eventos.filter(e => e.tipo === k).length} eventos</span></h3>
+              <ul>{p.tareas.map(x => <li key={x.desc}><span className="tag">{x.area}</span><div>{x.desc}<span className="sub">Vence {PLAZOS[x.area].texto}</span></div></li>)}</ul>
+            </div>))}</div>
+        </div>)}
+
       {tab === 'auditoria' && (
         <div className="caja">
-          <div className="caja-cab"><p className="sub">Registro inmutable de quién hizo qué y cuándo. Responde a “nadie puede confirmar quién recibió qué información ni cuándo”.</p>
-            <label className="buscador chico"><Icono n="buscar" s={14} /><input value={filtroAud} onChange={e => setFiltroAud(e.target.value)} placeholder="Filtrar por usuario, acción u OP…" /></label></div>
+          <div className="caja-cab"><p className="sub">Registro inmutable de quién hizo qué y cuándo. Responde a “nadie puede confirmar quién recibió qué información ni cuándo”. Puedes filtrar por evento y exportar a CSV como evidencia.</p></div>
+          <div className="barra-filtros">
+            <label className="buscador chico"><Icono n="buscar" s={14} /><input value={filtroAud} onChange={e => setFiltroAud(e.target.value)} placeholder="Filtrar por usuario, acción u OP…" /></label>
+            <select value={eventoAud} onChange={e => setEventoAud(e.target.value)} aria-label="Filtrar por evento">
+              <option value="">Todos los eventos</option>{estado.eventos.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
+            <button className="btn" onClick={exportarAud} disabled={!aud.length}><Icono n="descargar" s={14} />Exportar CSV ({aud.length})</button>
+            <button className="btn" onClick={() => descargarCSV('confirmaciones.csv', filasConfirmaciones(evAud ? [evAud] : estado.eventos))}><Icono n="descargar" s={14} />Confirmaciones CSV</button>
+          </div>
           <div className="tabla"><table>
             <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
             <tbody>{aud.map((a, i) => <tr key={i}><td className="nowrap">{a.fecha.slice(5).replace('-', '/')}</td><td>{a.usuario}</td><td><span className="tag">{a.accion}</span></td><td>{a.detalle}</td></tr>)}</tbody>
           </table></div>
+          {!aud.length && <p className="sub">No hay registros con ese filtro.</p>}
         </div>)}
 
       {editU && <FormUsuario inicial={editU} usuarios={usuarios} yoId={estado.usuarioId} cerrar={() => setEditU(null)} guardar={u => dispatch({ type: 'guardarUsuario', usuario: u })} />}

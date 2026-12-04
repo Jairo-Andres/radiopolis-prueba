@@ -27,14 +27,14 @@ Abrir http://localhost:5173. La fecha está simulada (11 de marzo de 2027).
 
 ## Usuarios de la demo
 
-Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en producción sería el login con Google).
+Al abrir la demo aparece el **ingreso simulado con Google**: eliges una de las cuentas ficticias. También puedes probar "Usar otra cuenta": rechaza cuentas que no sean @radiopolis.example, cuentas corporativas sin acceso y usuarios desactivados. Ya adentro, se cambia de usuario rápido con **"Viendo como"** en la barra lateral; **Cerrar sesión** vuelve al ingreso.
 
 | Usuario | Área | Qué puede hacer |
 |---|---|---|
 | Administrador de la plataforma | — | Administración: usuarios, permisos, reglas de asignación y auditoría. No ve valores. |
 | Analista de Pauta | Pauta | Cargar OP, crear eventos, adjuntar documentos, ajustar plazos, cerrar eventos, ver valores y métricas |
 | Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, generar el informe para el cliente, ver valores y métricas |
-| Productor BTL | BTL | Adjuntar cotizaciones, ver valores |
+| Productor BTL | BTL | Adjuntar cotizaciones. Puede ver valores, pero los tiene **ocultos por defecto** porque no los necesita para producir; los activa con "Mostrar valores en pesos" |
 | Jefe de Técnica, Auxiliar de Técnica, Programador de Radio, Coordinador Digital, Community Manager | Técnica, Radio, Digital | Confirmar recibido, marcar tareas, asignar responsables dentro de su área y subir evidencias. No ven valores ni abren PDF con valores |
 
 ## El panel cambia según quién entra
@@ -42,7 +42,7 @@ Se cambia de usuario con **"Viendo como"**, abajo en la barra lateral (en produc
 | Perfil | Indicadores | Columna lateral |
 |---|---|---|
 | BTL, Técnica, Radio, Digital | OP por confirmar, tareas pendientes, eventos donde participa, días para su próximo evento | "Lo que te toca hacer", con botones directos. La lista muestra por defecto solo los eventos donde participa el área |
-| Pauta (coordina) | Eventos en riesgo, áreas por confirmar, documentos faltantes, eventos listos | "Áreas por perseguir", con botón **Recordar** que le llega al área como notificación |
+| Pauta (coordina) | Eventos en riesgo, áreas por confirmar, documentos faltantes, eventos listos | "Recordatorio por áreas", con botón **Recordar** que le llega al área como notificación |
 | Comercial | Valor neto vendido, clientes, eventos en riesgo, eventos sin orden del cliente | Riesgos de ejecución y patrocinios vendidos |
 | Administrador | Usuarios activos, acciones del día, líneas de OP sin regla, documentos faltantes | Calidad de la información y actividad reciente |
 
@@ -54,6 +54,14 @@ La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que 
 - **Calendario:** mes con montajes, eventos y desmontajes, más los días en que vencen tareas. Marca **choques de agenda** cuando BTL o Técnica tienen dos eventos el mismo día. En celular se ve como agenda.
 - **Ejecución y cierre (pestaña del evento):** cada área registra cuánto ejecutó de su línea y sube evidencias (certificado de emisión, captura, foto). Comercial, Pauta o el administrador generan el **informe para el cliente** (vendido contra ejecutado, sin valores, imprimible como PDF) y Pauta cierra el evento.
 - **Métricas (Pauta, Comercial y administrador):** tiempo medio de confirmación por área, OP que llegaron con menos de 3 días, tareas vencidas, cumplimiento a tiempo y porcentaje ejecutado por evento.
+
+### Otras funciones
+
+- **Lectura de la IA con baja confianza:** en Cargar OP, la IA marca un campo dudoso (la cantidad de promos, 48 o 40) con su confianza. No se puede publicar hasta que Pauta lo revise contra el PDF; la validación de la suma avisa si no cuadra y la corrección queda en la auditoría.
+- **Plantillas por tipo de evento:** concierto, feria o carrera suman tareas propias (por ejemplo, prueba de sonido o hidratación de la ruta) a las que salen de la OP. Se elige el tipo al crear el evento y se ven en Administración → Plantillas. Las tareas son un supuesto para validar con las áreas.
+- **Búsqueda global (Ctrl K o la lupa):** por número de OP, cliente, agencia, orden del cliente o evento. Cada área solo encuentra lo suyo.
+- **Exportar a CSV:** la auditoría (con filtro por evento) y las confirmaciones (quién recibió qué versión y cuándo) se descargan para Excel o Google Sheets, como evidencia.
+- **Modo oscuro:** botón en la barra lateral; arranca según el tema del sistema.
 
 ### Conversaciones
 
@@ -69,8 +77,8 @@ El mismo hilo aparece en la pestaña **Conversación** del evento.
 
 ## Recorrido sugerido (5 minutos)
 
-1. **Como Analista de Pauta:** en "Áreas por perseguir" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
-2. **Cargar OP → "Usar la OP de ejemplo OP90003":** compara el PDF con lo que leyó la IA, revisa el evento sugerido y las validaciones, y publica. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
+1. **Ingresa con Google** como Analista de Pauta. En "Recordatorio por áreas" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
+2. **Cargar OP → "Usar la OP de ejemplo OP90003":** la IA no está segura de la cantidad de promos (lee 48). Corrígela a 40 mirando el PDF: la suma pasa a verde y se habilita **Confirmar y publicar**. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
 3. **Como Coordinador Digital → Mis tareas:** confirma el recibido de OP90003 y marca tareas. Abre la OP: el PDF original está bloqueado porque trae valores.
 4. **Conversaciones:** como Jefe de Técnica, en el hilo del Festival escribe con **@Pauta** y adjunta la cotización. Cambia a Analista de Pauta: la campana muestra la mención y al pulsarla abre el hilo; marca el mensaje como **acuerdo**. En el evento → **Tareas** solo puedes marcar las de tu área.
 5. **Como Jefe de Técnica:** OP90001 aparece con "Cambios sin ver" y la lista de lo que cambió desde la v1.
@@ -79,6 +87,7 @@ El mismo hilo aparece en la pestaña **Conversación** del evento.
 8. **Plazos y calendario:** como Jefe de Técnica, en **Mis tareas** confirma la v2 y asigna una tarea al Auxiliar de Técnica; en **Calendario** mira el montaje del 11 y las tareas que vencen.
 9. **Ejecución:** como Programador de Radio, en el Festival → **Ejecución** sube una foto o PDF como evidencia de las menciones. Como Analista de Pauta abre el **Informe para el cliente** y cierra el evento.
 10. **Métricas:** como Analista de Pauta o Administrador, revisa quién tarda en confirmar y qué OP llegaron tarde.
+11. **Búsqueda y evidencia:** pulsa Ctrl K y busca "OP90002". Como Administrador, en **Auditoría** filtra por el Festival y exporta la auditoría y las confirmaciones a CSV.
 
 ## Regenerar los PDF ficticios
 

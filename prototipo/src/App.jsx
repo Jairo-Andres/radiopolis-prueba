@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, configurarReglas, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, PLANTILLAS, TIPOS_EVENTO, configurarReglas, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Confirmar, Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
@@ -11,9 +11,11 @@ import Conversaciones, { totalNoLeidos } from './Conversaciones.jsx'
 import Calendario from './Calendario.jsx'
 import Metricas from './Metricas.jsx'
 import { alertasDePlazo } from './Plazos.jsx'
+import Buscar from './Buscar.jsx'
+import Login from './Login.jsx'
 
 function NuevoEvento({ cerrar, crear }) {
-  const [d, setD] = useState({ nombre: '', inicio: '2027-04-10', fin: '2027-04-10', montaje: '2027-04-09', desmontaje: '2027-04-11', lugar: '', horario: '', descripcion: '' })
+  const [d, setD] = useState({ tipo: 'concierto', nombre: '', inicio: '2027-04-10', fin: '2027-04-10', montaje: '2027-04-09', desmontaje: '2027-04-11', lugar: '', horario: '', descripcion: '' })
   const set = (k, v) => setD({ ...d, [k]: v })
   const valido = d.nombre.trim() && d.lugar.trim() && d.inicio && d.fin >= d.inicio && d.montaje <= d.inicio && d.desmontaje >= d.fin
   return (
@@ -28,6 +30,9 @@ function NuevoEvento({ cerrar, crear }) {
           <label>Montaje<input type="date" value={d.montaje} max={d.inicio} onChange={e => set('montaje', e.target.value)} /><span className="sub">Fecha límite de BTL y Técnica</span></label>
           <label>Desmontaje<input type="date" value={d.desmontaje} min={d.fin} onChange={e => set('desmontaje', e.target.value)} /></label>
         </div>
+        <label>Tipo de evento<select value={d.tipo} onChange={e => set('tipo', e.target.value)}>{TIPOS_EVENTO.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          {PLANTILLAS[d.tipo] ? <span className="sub">Suma {PLANTILLAS[d.tipo].tareas.length} tareas de plantilla ({PLANTILLAS[d.tipo].tareas.map(t => t.area).join(', ')}) cuando lleguen las OP.</span>
+            : <span className="sub">Solo tendrá las tareas que salen de las OP.</span>}</label>
         <label>Lugar<input value={d.lugar} onChange={e => set('lugar', e.target.value)} placeholder="Ej.: Estadio de Ejemplo, Bogotá" /></label>
         <label>Horario<input value={d.horario} onChange={e => set('horario', e.target.value)} placeholder="Ej.: Montaje 9 abr 14:00 · Evento 7:00 a 13:00" /></label>
         <label>Descripción<textarea rows="3" value={d.descripcion} onChange={e => set('descripcion', e.target.value)} placeholder="Qué es el evento y qué se espera de cada área" /></label>
@@ -43,7 +48,14 @@ export default function App() {
   configurarReglas(s.reglas)
   const yo = s.usuarios.find(u => u.id === s.usuarioId && u.activo) || s.usuarios.find(u => u.activo)
   const esAdmin = yo.rol === 'admin'
-  const verValores = AREAS_CON_VALORES.includes(yo.area)
+  // Comercial, Pauta y BTL pueden ver valores; BTL los tiene ocultos por defecto porque no los necesita para producir
+  const puedeVerValores = AREAS_CON_VALORES.includes(yo.area)
+  const valoresOcultos = s.valoresOcultos?.[yo.id] ?? yo.area === 'BTL'
+  const verValores = puedeVerValores && !valoresOcultos
+  const [tema, setTema] = useState(() => localStorage.getItem('radiopolis-tema') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'))
+  useEffect(() => { document.documentElement.dataset.tema = tema; localStorage.setItem('radiopolis-tema', tema) }, [tema])
+  const [buscar, setBuscar] = useState(false)
+  const [tabEvento, setTabEvento] = useState('resumen')
   const [vista, setVista] = useState('panel')
   const [eventoId, setEventoId] = useState(null)
   const [doc, setDoc] = useState(null)
@@ -68,7 +80,7 @@ export default function App() {
 
   const arriba = () => window.scrollTo({ top: 0 })
   const ir = v => { setVista(v); setEventoId(null); setMenu(false); arriba() }
-  const abrirEvento = id => { setVista('panel'); setEventoId(id); arriba() }
+  const abrirEvento = (id, tab = 'resumen') => { setVista('panel'); setEventoId(id); setTabEvento(tab); arriba() }
   const abrirHilo = h => { setVista('conversaciones'); setEventoId(null); setHiloInicial({ h, t: Date.now() }); arriba() }
   const sinLeer = totalNoLeidos(s, yo)
   const ev = vista === 'panel' && s.eventos.find(e => e.id === eventoId)
@@ -79,7 +91,10 @@ export default function App() {
   const plazos = yo.area ? alertasDePlazo(s.eventos, yo.area, tareasDeEvento) : []
   const [campana, setCampana] = useState(false)
   useEffect(() => {
-    const tecla = e => { if (e.key === 'Escape') { setMenu(false); setCampana(false) } }
+    const tecla = e => {
+      if (e.key === 'Escape') { setMenu(false); setCampana(false) }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscar(true) }
+    }
     document.addEventListener('keydown', tecla)
     return () => document.removeEventListener('keydown', tecla)
   }, [])
@@ -95,6 +110,8 @@ export default function App() {
     comercial: ['Revisa lo vendido por evento.', 'Adjunta la orden del cliente.', 'Vigila los eventos en riesgo.', 'Usa Conversaciones para dudas.'],
     admin: ['Gestiona usuarios y su área.', 'Ajusta las reglas de asignación.', 'Revisa la auditoría.', 'Corrige la información faltante.'],
   }
+
+  if (!s.sesion) return <Login usuarios={s.usuarios} entrar={id => dispatch({ type: 'iniciarSesion', id })} />
 
   return (
     <div className={`shell ${menu ? 'menu-abierto' : ''}`}>
@@ -121,7 +138,13 @@ export default function App() {
               {s.usuarios.filter(u => u.activo).map(u => <option key={u.id} value={u.id}>{u.nombre}{u.area ? ` · ${u.area}` : ' · Admin'}</option>)}
             </select></label>
         </div>
-        {!verValores && <p className="permiso"><Icono n="candado" s={12} /> Este usuario no ve valores en pesos</p>}
+        {puedeVerValores
+          ? <label className="interruptor valores"><input type="checkbox" checked={!valoresOcultos} onChange={e => dispatch({ type: 'valoresOcultos', ocultos: !e.target.checked })} />Mostrar valores en pesos</label>
+          : <p className="permiso"><Icono n="candado" s={12} /> Este usuario no ve valores en pesos</p>}
+        <div className="sidebar-pie">
+          <button className="pie-btn" onClick={() => setTema(tema === 'oscuro' ? 'claro' : 'oscuro')}><Icono n={tema === 'oscuro' ? 'sol' : 'luna'} s={13} />{tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}</button>
+          <button className="pie-btn" onClick={() => { dispatch({ type: 'cerrarSesion' }); setMenu(false) }}><Icono n="salir" s={13} />Cerrar sesión</button>
+        </div>
         <button className="reiniciar" onClick={() => { setReiniciar(true); setMenu(false) }}>
           <Icono n="cambio" s={12} />Reiniciar datos de la demo</button>
       </aside>
@@ -146,6 +169,7 @@ export default function App() {
               : <><h1>{actual.k === 'panel' ? `Hola, ${yo.nombre}` : actual.titulo}</h1><span className="sub">{actual.k === 'panel' ? SALUDO[perfil] : actual.sub}</span></>}
           </div>
           <div className="topbar-der">
+            <button className="buscar-btn" onClick={() => setBuscar(true)} aria-label="Buscar OP, cliente o evento"><Icono n="buscar" s={16} /><span className="buscar-txt-btn">Buscar OP o cliente</span><kbd>Ctrl K</kbd></button>
             <span className="hoy"><Icono n="calendario" s={14} /><span className="hoy-txt">Hoy · </span>{fecha(HOY)}<span className="hoy-txt"> 2027</span> <em>demo</em></span>
             {yo.area && <div className="campana-wrap">
               <button className={`campana ${noLeidas ? 'con' : ''}`} onClick={() => setCampana(!campana)} title="Notificaciones">
@@ -166,8 +190,8 @@ export default function App() {
           </div>
         </header>
         <main>
-          {actual.k === 'panel' && !ev && <Panel key={yo.id} s={s} yo={yo} dispatch={dispatch} abrir={setEventoId} irTareas={() => ir('tareas')} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
-          {actual.k === 'panel' && ev && <Detalle key={ev.id} s={s} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} irConversacion={() => abrirHilo(ev.id)} />}
+          {actual.k === 'panel' && !ev && <Panel key={yo.id} s={s} yo={yo} verValores={verValores} dispatch={dispatch} abrir={id => abrirEvento(id)} irTareas={() => ir('tareas')} puedeCrear={PERMISOS.crearEvento.includes(yo.area) || esAdmin} crear={() => setNuevo(true)} />}
+          {actual.k === 'panel' && ev && <Detalle key={`${ev.id}-${tabEvento}`} tabInicial={tabEvento} s={s} ev={ev} yo={yo} verValores={verValores} verDoc={setDoc} dispatch={dispatch} irConversacion={() => abrirHilo(ev.id)} />}
           {actual.k === 'tareas' && <MisTareas yo={yo} eventos={s.eventos} usuarios={s.usuarios} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} />}
           {actual.k === 'conversaciones' && <Conversaciones key={yo.id} s={s} yo={yo} dispatch={dispatch} verDoc={setDoc} abrirEvento={abrirEvento} hiloInicial={hiloInicial} />}
           {actual.k === 'calendario' && <Calendario s={s} yo={yo} abrirEvento={abrirEvento} />}
@@ -177,7 +201,8 @@ export default function App() {
         </main>
       </div>
 
-      {doc && <Visor key={doc.kind + (doc.op?.numero || doc.doc?.id) + (doc.version?.v || '')} doc={doc} cerrar={() => setDoc(null)} verValores={verValores} />}
+      {doc && <Visor key={doc.kind + (doc.op?.numero || doc.doc?.id) + (doc.version?.v || '')} doc={doc} cerrar={() => setDoc(null)} verValores={verValores} puedeVerValores={puedeVerValores} />}
+      {buscar && <Buscar eventos={s.eventos} yo={yo} abrir={abrirEvento} cerrar={() => setBuscar(false)} />}
       {reiniciar && <Confirmar titulo="Reiniciar datos de la demo" sub="Vuelve al estado con el que empieza la prueba" icono="cambio" tono="ambar" textoAceptar="Reiniciar" tonoAceptar="ambar"
         aceptar={() => { dispatch({ type: 'reiniciar' }); ir('panel') }} cerrar={() => setReiniciar(false)}>
         <p>Se borran los cambios hechos en este navegador: confirmaciones, tareas, evidencias, mensajes, usuarios y reglas. Los datos solo viven en este navegador, así que no afecta a nadie más.</p>

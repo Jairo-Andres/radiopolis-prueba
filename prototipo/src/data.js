@@ -12,6 +12,33 @@ export const QUE_HACE = {
 }
 
 // Permisos por acción (en producción: RLS + roles en la base de datos)
+// Plantillas de tareas por tipo de evento (supuesto: validar con cada área).
+// Se suman a las tareas que salen de las líneas de la OP, solo para las áreas que participan.
+export const PLANTILLAS = {
+  concierto: { nombre: 'Concierto', tareas: [
+    { area: 'Técnica', desc: 'Prueba de sonido según el rider técnico del artista' },
+    { area: 'BTL', desc: 'Acreditaciones y manillas de acceso' },
+    { area: 'Radio', desc: 'Enlace en vivo de la emisora desde la tarima' },
+    { area: 'Digital', desc: 'Cubrimiento en redes durante el concierto' },
+    { area: 'Comercial', desc: 'Confirmar con el cliente las menciones en tarima' },
+  ] },
+  feria: { nombre: 'Feria o festival', tareas: [
+    { area: 'BTL', desc: 'Plano de stands y logística de montaje' },
+    { area: 'Técnica', desc: 'Puntos de energía e internet por stand' },
+    { area: 'Radio', desc: 'Invitación al aire la semana del evento' },
+    { area: 'Digital', desc: 'Agenda del evento publicada en redes' },
+    { area: 'Comercial', desc: 'Ubicación de la marca de cada patrocinador' },
+  ] },
+  carrera: { nombre: 'Carrera', tareas: [
+    { area: 'BTL', desc: 'Hidratación y señalización de la ruta' },
+    { area: 'Técnica', desc: 'Sonido en salida y meta, y cronometraje' },
+    { area: 'Radio', desc: 'Transmisión de la salida' },
+    { area: 'Digital', desc: 'Resultados y fotos publicados el mismo día' },
+    { area: 'Comercial', desc: 'Entrega de kits con marcas de los patrocinadores' },
+  ] },
+}
+export const TIPOS_EVENTO = [['concierto', 'Concierto'], ['feria', 'Feria o festival'], ['carrera', 'Carrera'], ['otro', 'Otro (sin plantilla)']]
+
 export const PERMISOS = {
   cargarOP: ['Pauta'],
   crearEvento: ['Pauta', 'Comercial'],
@@ -78,6 +105,8 @@ export const OP_NUEVA = {
   version: { v: 1, fecha: '2027-03-11', pdf: 'docs/OP90003-v1.pdf',
     nota: 'Evento: Feria Universitaria de Ejemplo, 2 y 3 de abril de 2027, Campus de Ejemplo. Segundo patrocinador del evento. 11 MAR legalización de la propuesta PW90003.',
     lineas: [L('EMISORA B FM', 'MUSICAL', 'PROMO', null, 40, 380000, .9, .1), L('MARCA DIGITAL', 'TIKTOK', 'VIDEO', null, 1, 3600000, .4, .15), L('MARCA DIGITAL', 'BTL', 'EVENTO BTL', null, 1, 15000000, 0, .1)] },
+  // La IA no está segura de un campo: Pauta debe revisarlo contra el PDF antes de publicar
+  dudoso: { linea: 0, campo: 'cant', leido: 48, confianza: 0.58, motivo: 'El número está borroso en el escaneo y podría ser 40 o 48. Con 48 la suma de líneas no cuadra con el subtotal del PDF.' },
   sugerencia: { eventoId: 3, confianza: 0.91, motivo: 'el producto "Feria Universitaria de Ejemplo" y las fechas de las observaciones coinciden con el evento' },
 }
 
@@ -87,7 +116,7 @@ const E = (id, nombre, url, autor, area, fecha, nota) => ({ id, nombre, url, aut
 
 export const EVENTOS_INICIALES = [
   {
-    id: 1, nombre: 'Festival Gastronómico de Ejemplo', inicio: '2027-03-12', fin: '2027-03-14', montaje: '2027-03-11', desmontaje: '2027-03-15',
+    id: 1, tipo: 'feria', nombre: 'Festival Gastronómico de Ejemplo', inicio: '2027-03-12', fin: '2027-03-14', montaje: '2027-03-11', desmontaje: '2027-03-15',
     lugar: 'Parque Central de Ejemplo, Bogotá', responsable: 'Analista de Pauta',
     descripcion: 'Festival de tres días con stands de comida, tarima de música en vivo y zona de marcas. Dos patrocinadores: Bebidas Ficticias del Valle (principal) y Electrodomésticos Imaginarios (segundo). La campaña en radio y redes arranca el 1 de marzo y la activación BTL se hace en el parque durante el festival.',
     horario: 'Montaje 11 mar desde las 14:00 · Abierto 12–14 mar, 11:00 a 21:00',
@@ -137,7 +166,7 @@ export const EVENTOS_INICIALES = [
     ],
   },
   {
-    id: 2, nombre: 'Concierto Parque Norte de Ejemplo', inicio: '2027-03-20', fin: '2027-03-20', montaje: '2027-03-20', desmontaje: '2027-03-21',
+    id: 2, tipo: 'concierto', nombre: 'Concierto Parque Norte de Ejemplo', inicio: '2027-03-20', fin: '2027-03-20', montaje: '2027-03-20', desmontaje: '2027-03-21',
     lugar: 'Parque Norte de Ejemplo, Medellín', responsable: 'Analista de Pauta',
     descripcion: 'Concierto gratuito de una noche con tres artistas locales. Un solo patrocinador con campaña de cuñas en radio y activación de marca en la entrada.',
     horario: 'Montaje 20 mar desde las 08:00 · Concierto 18:00 a 23:00',
@@ -158,7 +187,7 @@ export const EVENTOS_INICIALES = [
     comentarios: [{ id: 'c4', autor: 'Productor BTL', area: 'BTL', fecha: '2027-03-09 16:30', texto: 'Carpa y pantalla confirmadas con el proveedor.' }],
   },
   {
-    id: 3, nombre: 'Feria Universitaria de Ejemplo', inicio: '2027-04-02', fin: '2027-04-03', montaje: '2027-04-01', desmontaje: '2027-04-04',
+    id: 3, tipo: 'feria', nombre: 'Feria Universitaria de Ejemplo', inicio: '2027-04-02', fin: '2027-04-03', montaje: '2027-04-01', desmontaje: '2027-04-04',
     lugar: 'Campus de Ejemplo, Cali', responsable: 'Analista de Pauta',
     descripcion: 'Feria de dos días para estudiantes con zona de marcas. Por ahora solo hay contenido digital vendido; Comercial está cerrando un segundo patrocinador con activación BTL.',
     horario: 'Por confirmar',
@@ -215,8 +244,18 @@ export function tareasDeEvento(ev) {
       }
     })
   }
+  // Tareas de la plantilla del tipo de evento, para las áreas que participan
+  const pl = PLANTILLAS[ev.tipo]
+  if (pl && ev.ops.length) pl.tareas.forEach((x, i) => {
+    if (opsDeArea(ev, x.area).length) t.push({ id: `plantilla-${i}-${x.area}`, area: x.area, op: null, plantilla: pl.nombre, desc: x.desc })
+  })
   return t
 }
+
+// Una tarea se puede marcar cuando el área confirmó la OP vigente (las de plantilla, todas sus OP)
+export const tareaDesbloqueada = (ev, t) => t.op
+  ? ev.acuses[t.area]?.[t.op] === ev.ops.find(o => o.numero === t.op).versiones.at(-1).v
+  : opsDeArea(ev, t.area).every(o => ev.acuses[t.area]?.[o.numero] === o.versiones.at(-1).v)
 
 export const opsDeArea = (ev, area) => ev.ops.filter(op =>
   area === 'Comercial' || op.versiones.at(-1).lineas.some(l => areasDeLinea(l).includes(area)))
@@ -310,3 +349,9 @@ export const publicadaEn = v => `${v.fecha} ${v.publicada || '08:00'}`
 
 export const docsFaltantes = ev => ev.ops.length ? ['Cotización BTL', 'Orden del cliente'].filter(t => !ev.documentos.some(d => d.tipo === t)) : []
 export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()
+
+// En el Festival (ya en montaje) casi todas las tareas de plantilla están hechas; falta la de Técnica
+Object.assign(EVENTOS_INICIALES[0].hechas, {
+  'plantilla-0-BTL': H('Productor BTL', '2027-03-09 10:00'), 'plantilla-2-Radio': H('Programador de Radio', '2027-03-08 11:00'),
+  'plantilla-3-Digital': H('Coordinador Digital', '2027-03-08 15:30'), 'plantilla-4-Comercial': H('Ejecutivo Comercial 1', '2027-03-07 09:15'),
+})
