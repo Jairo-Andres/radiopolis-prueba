@@ -45,6 +45,8 @@ export const tiposEvento = () => [...Object.entries(plantillasActivas).map(([k, 
 
 // Jefe de área: asigna responsables y ajusta fechas límite de su área. Los demás solo marcan sus tareas.
 export const esJefe = u => !!u && u.jefe !== false
+// Marca una tarea quien la tiene asignada o el jefe de su área
+export const puedeMarcar = (ev, t, yo, usuarios) => yo.area === t.area && (esJefe(yo) || responsableDe(ev, t, usuarios)?.id === yo.id)
 
 export const PERMISOS = {
   cargarOP: ['Pauta'],

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { puedeMarcar, AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
@@ -203,7 +203,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                       <div key={t.id} className="fila-tarea">
                         {mia
                           ? <label className={`check ${hecha ? 'hecha' : ''}`}>
-                              <input type="checkbox" checked={hecha} disabled={bloqueada} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                              <input type="checkbox" checked={hecha} disabled={bloqueada || !puedeMarcar(ev, t, yo, s.usuarios)} title={puedeMarcar(ev, t, yo, s.usuarios) ? '' : 'Solo la persona asignada o el jefe del área la marcan'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                               <span className="cap">{t.desc.toLowerCase()}</span><span className={`tag ${t.op ? '' : 'tag-plantilla'}`}>{t.op || 'Plantilla'}</span>
                             </label>
                           : <div className={`check solo-lectura ${hecha ? 'hecha' : ''}`}>

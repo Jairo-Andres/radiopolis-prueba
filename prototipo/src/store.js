@@ -1,6 +1,6 @@
 // Estado de la demo en memoria. Cada acción deja registro en la auditoría,
 // como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
-import { PLANTILLAS_INICIALES, AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea , esJefe } from './data.js'
+import { PLANTILLAS_INICIALES, AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea , esJefe, puedeMarcar } from './data.js'
 
 export const estadoInicial = {
   eventos: EVENTOS_INICIALES,
@@ -64,6 +64,7 @@ export function reducer(s, a) {
     }
 
     case 'tarea': {
+      if (!puedeMarcar(ev, a.tarea, yo, s.usuarios)) return s
       const n = editarEvento(s, a.eventoId, e => {
         const hechas = { ...e.hechas }
         if (hechas[a.tarea.id]) delete hechas[a.tarea.id]; else hechas[a.tarea.id] = { por: yo.nombre, en: ahora() }
@@ -172,10 +173,15 @@ export function reducer(s, a) {
       const quedanAdmins = s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u).some(u => u.rol === 'admin' && u.activo)
       if (!quedanAdmins) return s
       const existe = s.usuarios.some(u => u.id === a.usuario.id)
-      const usuarios = existe ? s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u)
+      let usuarios = existe ? s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u)
         : [...s.usuarios, { ...a.usuario, id: Math.max(...s.usuarios.map(u => u.id)) + 1 }]
+      // Un solo jefe por área: el anterior pasa a miembro
+      const nuevoJefe = a.usuario.rol !== 'admin' && esJefe(a.usuario) && a.usuario.area
+      const relevados = nuevoJefe ? usuarios.filter(u => u.id !== a.usuario.id && u.rol !== 'admin' && u.area === a.usuario.area && esJefe(u)) : []
+      if (relevados.length) usuarios = usuarios.map(u => relevados.includes(u) ? { ...u, jefe: false } : u)
+      const extra = relevados.length ? ` · ${relevados.map(u => u.nombre).join(', ')} pasa a miembro` : ''
       return conAuditoria({ ...s, usuarios }, yo.nombre, existe ? 'Editó usuario' : 'Creó usuario',
-        `${a.usuario.nombre} · ${a.usuario.area || 'sin área'} · ${a.usuario.rol}${a.usuario.activo ? '' : ' · inactivo'}`)
+        `${a.usuario.nombre} · ${a.usuario.area || 'sin área'} · ${a.usuario.rol}${a.usuario.activo ? '' : ' · inactivo'}${extra}`)
     }
 
     case 'guardarRegla': {

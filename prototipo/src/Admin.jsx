@@ -27,6 +27,7 @@ function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
         <label>Correo corporativo<input type="email" value={u.email} onChange={e => set('email', e.target.value)} placeholder="usuario@radiopolis.example" />{u.email && !correoOk && <span className="error-campo">Escribe un correo válido.</span>}</label>
         <div className="form-fila">
           <label>Rol<select value={tipo} onChange={e => setRol(e.target.value)}><option value="jefe">Jefe de área</option><option value="miembro">Miembro del área</option><option value="admin">Administrador</option></select></label>
+          {tipo === 'jefe' && (() => { const otro = usuarios.find(x => x.id !== u.id && x.rol !== 'admin' && x.area === u.area && esJefe(x)); return otro ? <p className="sub"><Icono n="alerta" s={12} /> {otro.nombre} es hoy jefe de {u.area}; al guardar pasa a miembro.</p> : null })()}
           <label>Área<select value={u.area || ''} onChange={e => set('area', e.target.value || null)}>
             {u.rol === 'admin' && <option value="">Sin área</option>}{AREAS.map(a => <option key={a}>{a}</option>)}</select></label>
         </div>

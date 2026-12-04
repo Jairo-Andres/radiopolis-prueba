@@ -1,4 +1,4 @@
-import { esJefe, plantillaDe, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
+import { puedeMarcar, esJefe, plantillaDe, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { useState } from 'react'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
@@ -17,7 +17,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
         <div className="intro-num"><b>{pendientes}</b><span>tareas pendientes</span></div>
         <div><b>Cómo usar esta vista</b>
           <span className="sub">1) Abre la OP y revisa qué le toca a {area}. 2) Pulsa “Confirmar recibido”: queda registro de qué versión viste y cuándo. 3) Marca cada tarea antes de su fecha límite{esJefe(yo) ? ' y asigna quién la hace' : ''}; el evento pasa a “Lista” para tu área.</span>
-          {!esJefe(yo) && <span className="sub"><Icono n="candado" s={11} /> Quién hace cada tarea y su fecha límite los define el jefe de {area}.</span>}</div>
+          {!esJefe(yo) && <span className="sub"><Icono n="candado" s={11} /> Quién hace cada tarea y su fecha límite los define el jefe de {area}. Solo puedes marcar las que te asignó.</span>}</div>
       </div>
       {visibles.map(ev => (
         <div key={ev.id} className="caja">
@@ -41,7 +41,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                     {mias.map(t => (
                       <div key={t.id} className="fila-tarea">
                         <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
-                          <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                          <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista' || !puedeMarcar(ev, t, yo, usuarios)} title={puedeMarcar(ev, t, yo, usuarios) ? '' : 'Asignada a otra persona: solo ella o el jefe la marcan'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                           <span className="cap">{t.desc.toLowerCase()}</span>
                         </label>
                         <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />
@@ -70,7 +70,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                   {pl.map(t => (
                     <div key={t.id} className="fila-tarea">
                       <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
-                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre || !puedeMarcar(ev, t, yo, usuarios)} title={puedeMarcar(ev, t, yo, usuarios) ? '' : 'Asignada a otra persona: solo ella o el jefe la marcan'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                         <span className="cap">{t.desc.toLowerCase()}</span><span className="tag tag-plantilla">Plantilla</span>
                       </label>
                       <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />

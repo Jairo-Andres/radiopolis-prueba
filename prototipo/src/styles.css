@@ -920,3 +920,4 @@ tr.dudosa td { background: var(--amb-bg); }
 .editor-tareas select { width: 120px; flex: none; }
 .editor-tareas input { flex: 1; min-width: 0; }
 .form .check .sub { display: block; font-weight: 400; }
+.check:has(input:disabled):not(.hecha) { opacity: .6; cursor: not-allowed; }
