@@ -339,6 +339,16 @@ export function pendientesDeArea(ev, area) {
   return out
 }
 
+// Lo que le toca a una persona: el jefe ve lo de su área (recibidos y tareas);
+// un miembro solo las tareas que le asignaron (el recibido lo da su jefe).
+export function pendientesDe(ev, yo, usuarios) {
+  if (!yo.area) return []
+  if (esJefe(yo)) return pendientesDeArea(ev, yo.area)
+  const t = tareasDeEvento(ev).filter(x => x.area === yo.area && !ev.hechas[x.id] && responsableDe(ev, x, usuarios)?.id === yo.id)
+  const venc = t.filter(x => vencimiento(ev, x) === 'vencida').length
+  return t.length ? [{ tipo: 'tareas', vencidas: venc, texto: `Completar ${t.length} ${t.length === 1 ? 'tarea asignada' : 'tareas asignadas'} a ti${venc ? ` (${venc} ${venc === 1 ? 'vencida' : 'vencidas'})` : ''}` }] : []
+}
+
 // ---------- Plazos, responsables y ejecución ----------
 export const sumarDias = (f, n) => { const d = new Date(f.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 export const montajeDe = ev => ev.montaje || sumarDias(ev.inicio, -1)
@@ -353,7 +363,7 @@ export const PLAZOS = {
   Comercial: { fn: ev => ev.inicio, texto: 'el día del evento' },
 }
 export const limiteDe = (ev, t) => ev.limites?.[t.id] || PLAZOS[t.area].fn(ev)
-export const responsableDe = (ev, t, usuarios) => usuarios.find(u => u.id === ev.responsables?.[t.id] && u.activo && u.area === t.area) || usuarios.find(u => u.area === t.area && u.activo)
+export const responsableDe = (ev, t, usuarios) => usuarios.find(u => u.id === ev.responsables?.[t.id] && u.activo && u.area === t.area) || usuarios.find(u => u.area === t.area && u.activo && esJefe(u)) || usuarios.find(u => u.area === t.area && u.activo)
 // 'vencida' | 'pronto' (vence hoy o mañana) | null
 export function vencimiento(ev, t) {
   if (ev.hechas[t.id]) return null

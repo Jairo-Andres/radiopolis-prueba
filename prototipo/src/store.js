@@ -86,12 +86,14 @@ export function reducer(s, a) {
     }
 
     case 'guardarProducto': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const existe = s.catalogo.some(p => p.id === a.producto.id)
       const catalogo = existe ? s.catalogo.map(p => p.id === a.producto.id ? a.producto : p) : [...s.catalogo, { ...a.producto, id: `p${Date.now()}` }]
       return conAuditoria({ ...s, catalogo }, yo.nombre, existe ? 'Editó producto del catálogo' : 'Creó producto del catálogo', a.producto.nombre)
     }
 
     case 'borrarProducto': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const p = s.catalogo.find(x => x.id === a.id)
       return conAuditoria({ ...s, catalogo: s.catalogo.filter(x => x.id !== a.id) }, yo.nombre, 'Eliminó producto del catálogo', p?.nombre || '')
     }
@@ -202,6 +204,7 @@ export function reducer(s, a) {
     }
 
     case 'guardarUsuario': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       // Nunca dejar la plataforma sin administrador activo
       const quedanAdmins = s.usuarios.map(u => u.id === a.usuario.id ? a.usuario : u).some(u => u.rol === 'admin' && u.activo)
       if (!quedanAdmins) return s
@@ -218,6 +221,7 @@ export function reducer(s, a) {
     }
 
     case 'guardarRegla': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const existe = s.reglas.some(r => r.id === a.regla.id)
       const reglas = existe ? s.reglas.map(r => r.id === a.regla.id ? a.regla : r)
         : [...s.reglas, { ...a.regla, id: Math.max(0, ...s.reglas.map(r => r.id)) + 1 }]
@@ -225,6 +229,7 @@ export function reducer(s, a) {
     }
 
     case 'moverRegla': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const r = [...s.reglas], i = r.findIndex(x => x.id === a.id), j = i + a.dir
       if (j < 0 || j >= r.length) return s;
       [r[i], r[j]] = [r[j], r[i]]
@@ -232,17 +237,20 @@ export function reducer(s, a) {
     }
 
     case 'guardarPlantilla': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const existe = !!s.plantillas[a.clave]
       return conAuditoria({ ...s, plantillas: { ...s.plantillas, [a.clave]: a.plantilla } }, yo.nombre, existe ? 'Editó plantilla' : 'Creó tipo de evento',
         `${a.plantilla.nombre} · ${a.plantilla.tareas.length} tareas`)
     }
     case 'borrarPlantilla': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const { [a.clave]: borrada, ...resto } = s.plantillas
       const eventos = s.eventos.map(e => e.tipo === a.clave ? { ...e, tipo: 'otro' } : e)
       return conAuditoria({ ...s, plantillas: resto, eventos }, yo.nombre, 'Eliminó tipo de evento', borrada.nombre)
     }
 
     case 'borrarRegla': {
+      if (yo.rol !== 'admin') return s // solo el administrador configura la plataforma
       const r = s.reglas.find(x => x.id === a.id)
       return conAuditoria({ ...s, reglas: s.reglas.filter(x => x.id !== a.id) }, yo.nombre, 'Eliminó regla', `${r.campo} contiene “${r.contiene}”`)
     }

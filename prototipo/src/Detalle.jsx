@@ -203,7 +203,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
               return (
                 <div key={a} className={`grupo-tareas ${mia ? 'mia' : 'ajena'}`}>
                   <div className="grupo-cab"><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}
-                    {mia ? <span className="badge proceso">Tu área · puedes marcar</span> : <span className="sub solo-ver"><Icono n="candado" s={11} /> Solo {a} las marca</span>}</span>
+                    {mia ? <span className="badge proceso">{esJefe(yo) ? 'Tu área · puedes marcar' : 'Tu área · marcas las asignadas a ti'}</span> : <span className="sub solo-ver"><Icono n="candado" s={11} /> Solo {a} las marca</span>}</span>
                     <span className="sub">{ts.filter(t => ev.hechas[t.id]).length} de {ts.length} hechas</span></div>
                   {ts.map(t => {
                     const hecha = !!ev.hechas[t.id], bloqueada = mia && !confirmada(t)
@@ -219,7 +219,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                               <span className="cap">{t.desc.toLowerCase()}</span><span className={`tag ${t.op ? '' : 'tag-plantilla'}`}>{t.op || 'Plantilla'}</span>
                             </div>}
                         <span className="meta-tarea">
-                          {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op || 'tus OP'}</span>}
+                          {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />{esJefe(yo) ? `Confirma primero ${t.op || 'tus OP'}` : `Espera el recibido de ${t.op || 'las OP'}`}</span>}
                           <MetaTarea ev={ev} t={t} usuarios={s.usuarios} yo={yo} dispatch={dispatch} />
                         </span>
                         <ExtrasTarea ev={ev} t={t} yo={yo} usuarios={s.usuarios} dispatch={dispatch} />
@@ -232,7 +232,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
         </>
       })()}
 
-      {tab === 'ejecucion' && <Ejecucion ev={ev} yo={yo} verDoc={verDoc} dispatch={dispatch} />}
+      {tab === 'ejecucion' && <Ejecucion ev={ev} yo={yo} usuarios={s.usuarios} verDoc={verDoc} dispatch={dispatch} />}
 
       {tab === 'chat' && (
         <div className="caja chat">

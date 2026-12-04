@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, cumplimiento, diasHasta, estadoArea, fecha, lineasEjecucion, opsDeArea, productoDe } from './data.js'
+import { AREAS, cumplimiento, diasHasta, estadoArea, fecha, lineasEjecucion, opsDeArea, productoDe, esJefe, responsableDe } from './data.js'
 import { Confirmar, Estado, Icono, Modal } from './ui.jsx'
 
 const urlDe = u => !u ? null : u.startsWith('blob:') ? u : `${import.meta.env.BASE_URL}${u}`
@@ -116,14 +116,15 @@ function ConfirmarCierre({ ev, lineas, pct, termino, cerrar, aceptar }) {
 }
 
 // ---------- Pestaña "Ejecución" del evento ----------
-export default function Ejecucion({ ev, yo, dispatch }) {
+export default function Ejecucion({ ev, yo, usuarios, dispatch }) {
   const [subir, setSubir] = useState(null) // { linea, archivo }
   const [ver, setVer] = useState(null)
   const [informe, setInforme] = useState(false)
   const lineas = lineasEjecucion(ev)
   const pct = cumplimiento(ev)
   const sinEvidencia = lineas.filter(x => !x.evidencias.length).length
-  const puedeEditar = x => !ev.cerrado && (yo.area === 'Pauta' || x.areas.includes(yo.area))
+  // Registra lo ejecutado y sube evidencia: Pauta, el jefe de un área de la línea o quien tiene asignada su tarea
+  const puedeEditar = x => !ev.cerrado && (yo.area === 'Pauta' || (x.areas.includes(yo.area) && (esJefe(yo) || responsableDe(ev, { id: `${x.key}-${yo.area}`, area: yo.area }, usuarios)?.id === yo.id)))
   const puedeInforme = ['Comercial', 'Pauta'].includes(yo.area) || yo.rol === 'admin'
   const termino = diasHasta(ev.fin) < 0
 

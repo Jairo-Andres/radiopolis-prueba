@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, configurarPlantillas, configurarCatalogo, configurarReglas, plantillaDe, tiposEvento, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, configurarPlantillas, configurarCatalogo, configurarReglas, plantillaDe, tiposEvento, fecha, iniciales, pendientesDeArea, responsableDe, esJefe, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Confirmar, Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
@@ -86,7 +86,9 @@ export default function App() {
   const abrirHilo = h => { setVista('conversaciones'); setEventoId(null); setHiloInicial({ h, t: Date.now() }); arriba() }
   const sinLeer = totalNoLeidos(s, yo)
   const ev = vista === 'panel' && s.eventos.find(e => e.id === eventoId)
-  const pendientesMias = yo.area ? s.eventos.reduce((n, e) => n + pendientesDeArea(e, yo.area).filter(p => p.tipo !== 'tareas').length, 0) : 0
+  const jefeYo = esJefe(yo)
+  const pendientesMias = yo.area && jefeYo ? s.eventos.reduce((n, e) => n + pendientesDeArea(e, yo.area).filter(p => p.tipo !== 'tareas').length, 0) : 0
+  const asignadasMias = yo.area && !jefeYo ? s.eventos.reduce((n, e) => n + tareasDeEvento(e).filter(t => t.area === yo.area && !e.hechas[t.id] && responsableDe(e, t, s.usuarios)?.id === yo.id).length, 0) : 0
   const perfil = perfilDe(yo)
   const misNotis = s.notificaciones.filter(n => n.area === yo.area)
   const noLeidas = misNotis.filter(n => !n.leida).length
@@ -101,7 +103,7 @@ export default function App() {
     return () => document.removeEventListener('keydown', tecla)
   }, [])
   const SALUDO = {
-    operativo: pendientesMias ? `Tienes ${pendientesMias} ${pendientesMias === 1 ? 'OP' : 'OP'} por confirmar. Empieza por “Lo que te toca hacer”.` : `${yo.area} está al día. Aquí ves los eventos donde participas.`,
+    operativo: !jefeYo ? (asignadasMias ? `Tienes ${asignadasMias} ${asignadasMias === 1 ? 'tarea asignada' : 'tareas asignadas'}. El recibido de las OP lo confirma el jefe de ${yo.area}.` : `No tienes tareas pendientes asignadas. El jefe de ${yo.area} reparte las tareas.`) : pendientesMias ? `Tienes ${pendientesMias} ${pendientesMias === 1 ? 'OP' : 'OP'} por confirmar. Empieza por “Lo que te toca hacer”.` : `${yo.area} está al día. Aquí ves los eventos donde participas.`,
     coordinador: 'Sigue que cada área reciba y confirme la OP vigente. Recuerda a las que estén atrasadas.',
     comercial: 'Lo vendido y si se está preparando a tiempo.',
     admin: `Calidad de la información y uso de la plataforma.${verValores ? '' : ' Ves los eventos sin valores en pesos.'}`,
@@ -125,7 +127,7 @@ export default function App() {
           {NAV.map(n => (
             <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
               <Icono n={n.icono} />{n.label}
-              {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
+              {n.k === 'tareas' && (pendientesMias || asignadasMias) > 0 && <span className="contador">{pendientesMias || asignadasMias}</span>}
               {n.k === 'conversaciones' && sinLeer > 0 && <span className="contador">{sinLeer}</span>}
             </button>))}
         </nav>
@@ -155,7 +157,7 @@ export default function App() {
         {NAV.slice(0, 4).map(n => (
           <button key={n.k} className={actual.k === n.k ? 'on' : ''} onClick={() => ir(n.k)}>
             <span className="nav-icono"><Icono n={n.icono} s={20} />
-              {n.k === 'tareas' && pendientesMias > 0 && <span className="contador">{pendientesMias}</span>}
+              {n.k === 'tareas' && (pendientesMias || asignadasMias) > 0 && <span className="contador">{pendientesMias || asignadasMias}</span>}
               {n.k === 'conversaciones' && sinLeer > 0 && <span className="contador">{sinLeer}</span>}</span>
             {n.corto}
           </button>))}

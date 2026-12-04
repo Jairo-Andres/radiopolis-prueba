@@ -36,9 +36,9 @@ Al abrir la demo aparece el **ingreso simulado con Google**: eliges una de las c
 | Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, generar el informe para el cliente, ver valores y métricas |
 | Productor BTL | BTL | Adjuntar cotizaciones. Puede ver valores, pero los tiene **ocultos por defecto** porque no los necesita para producir; los activa con "Mostrar valores en pesos" |
 | Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital (jefes) | Confirmar recibido, marcar tareas, **asignar responsables y cambiar fechas límite** de su área, subir evidencias. No ven valores ni abren PDF con valores |
-| Auxiliar de Técnica, Community Manager | Técnica, Digital (miembros) | Confirmar recibido, marcar sus tareas y subir evidencias. **No** asignan responsables ni cambian fechas: eso lo hace el jefe |
+| Auxiliar de Técnica, Community Manager | Técnica, Digital (miembros) | Marcar **solo las tareas que su jefe les asignó**, subir su evidencia y dejar notas. **No** confirman el recibido de las OP, ni asignan responsables ni cambian fechas: eso lo hace el jefe |
 
-Quién es jefe de cada área se configura en **Administración → Usuarios** (Rol: "Jefe de área" o "Miembro del área"); la pestaña Áreas y permisos muestra el jefe de cada área. Pauta (jefe) también puede mover fechas de otras áreas, pero no asignar personas.
+Quién es jefe de cada área se configura en **Administración → Usuarios** (Rol: "Jefe de área" o "Miembro del área"); la pestaña Áreas y permisos muestra el jefe de cada área. Pauta (jefe) también puede mover fechas de otras áreas, pero no asignar personas. Cada área tiene un solo jefe: nombrar uno nuevo pasa al anterior a miembro. Si una tarea no tiene a nadie asignado, queda a cargo del jefe.
 
 ## El panel cambia según quién entra
 

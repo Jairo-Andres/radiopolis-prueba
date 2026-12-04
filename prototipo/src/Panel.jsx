@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, HOY, areasDeLinea, cuando, diasHasta, docsFaltantes, RESPONSABLE_DOC, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { AREAS, HOY, areasDeLinea, cuando, diasHasta, docsFaltantes, RESPONSABLE_DOC, esJefe, pendientesDe, responsableDe, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, Cuenta, ESTADOS, Estado, Icono } from './ui.jsx'
 
 const enRiesgo = ev => diasHasta(ev.inicio) <= 3 && AREAS.some(a => ['pendiente', 'cambio'].includes(estadoArea(ev, a).estado))
@@ -53,7 +53,8 @@ export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, 
   // ---------- KPIs por perfil ----------
   const misEventos = area ? eventos.filter(ev => opsDeArea(ev, area).length) : eventos
   const porConfirmar = area ? misEventos.flatMap(ev => pendientesDeArea(ev, area).filter(p => p.tipo !== 'tareas')).length : 0
-  const tareasPend = area ? misEventos.reduce((n, ev) => n + tareasDeEvento(ev).filter(t => t.area === area && !ev.hechas[t.id]).length, 0) : 0
+  const jefe = esJefe(yo)
+  const tareasPend = area ? misEventos.reduce((n, ev) => n + tareasDeEvento(ev).filter(t => t.area === area && !ev.hechas[t.id] && (jefe || responsableDe(ev, t, s.usuarios)?.id === yo.id)).length, 0) : 0
   const proximo = [...misEventos].sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
   const confirmacionesOtras = eventos.flatMap(ev => AREAS.map(a => estadoArea(ev, a))).filter(e => ['pendiente', 'cambio'].includes(e.estado)).length
   const lineas = eventos.flatMap(ev => ev.ops.flatMap(op => op.versiones.at(-1).lineas))
@@ -66,8 +67,8 @@ export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, 
 
   const KPIS = {
     operativo: [
-      <Kpi key="1" icono="alerta" valor={porConfirmar} label="OP por confirmar" nota="Nuevas o que cambiaron" tono={porConfirmar ? 'rojo' : 'verde'} activo={filtro === 'mias'} onClick={() => toggle('mias')} />,
-      <Kpi key="2" icono="tareas" valor={tareasPend} label="Tareas pendientes" nota={`De ${area} en todos los eventos`} tono={tareasPend ? 'ambar' : 'verde'} onClick={irTareas} />,
+      <Kpi key="1" icono="alerta" valor={porConfirmar} label="OP por confirmar" nota={jefe ? 'Nuevas o que cambiaron' : `Las confirma el jefe de ${area}`} tono={porConfirmar ? (jefe ? 'rojo' : 'ambar') : 'verde'} activo={filtro === 'mias'} onClick={() => toggle('mias')} />,
+      <Kpi key="2" icono="tareas" valor={tareasPend} label={jefe ? 'Tareas pendientes' : 'Tareas asignadas a ti'} nota={jefe ? `De ${area} en todos los eventos` : 'Pendientes en todos los eventos'} tono={tareasPend ? 'ambar' : 'verde'} onClick={irTareas} />,
       <Kpi key="3" icono="calendario" valor={misEventos.length} label="Eventos donde participas" nota={`De ${eventos.length} eventos próximos`} />,
       <Kpi key="4" icono="reloj" valor={proximo ? diasHasta(proximo.inicio) : '—'} label="Días para tu próximo evento" nota={proximo?.nombre || 'Sin eventos'} tono={proximo && diasHasta(proximo.inicio) <= 3 ? 'rojo' : ''} onClick={proximo && (() => abrir(proximo.id))} />,
     ],
@@ -106,7 +107,7 @@ export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, 
   const porPerseguir = eventos.flatMap(ev => AREAS.map(a => ({ ev, a, e: estadoArea(ev, a) })))
     .filter(x => ['pendiente', 'cambio'].includes(x.e.estado)).sort((x, y) => diasHasta(x.ev.inicio) - diasHasta(y.ev.inicio))
   const misAcciones = area ? [...misEventos].sort((a, b) => a.inicio.localeCompare(b.inicio))
-    .flatMap(ev => pendientesDeArea(ev, area).map(p => ({ ...p, ev }))) : []
+    .flatMap(ev => pendientesDe(ev, yo, s.usuarios).map(p => ({ ...p, ev }))) : []
 
   return (
     <>
@@ -133,7 +134,7 @@ export default function Panel({ s, yo, verValores, dispatch, abrir, puedeCrear, 
           {perfil === 'operativo' && (
             <div className="caja">
               <h3><Icono n="tareas" /> Lo que te toca hacer</h3>
-              {!misAcciones.length && <p className="ok-texto"><Icono n="check" s={14} /> {area} está al día en todos sus eventos.</p>}
+              {!misAcciones.length && <p className="ok-texto"><Icono n="check" s={14} /> {jefe ? `${area} está al día en todos sus eventos.` : 'No tienes tareas pendientes asignadas.'}</p>}
               <ul className="acciones-lista">
                 {misAcciones.map((p, i) => (
                   <li key={i} className={`${p.tipo} ${p.vencidas ? 'vencida' : ''}`}>

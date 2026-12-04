@@ -38,7 +38,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                   <span className="sub">{op.descripcion}</span>
                   {estado === 'cambio' && <CambiosVersion de={vs.find(v => v.v === vista)} a={vs.at(-1)} titulo={`Cambió desde la v${vista} que confirmaste`} miArea={area} />}
                   {mias.length > 0 && <>
-                    <span className="etiqueta">Te toca {estado !== 'lista' && '(confirma primero el recibido)'}</span>
+                    <span className="etiqueta">Te toca {estado !== 'lista' && (esJefe(yo) ? '(confirma primero el recibido)' : '(se habilita cuando el jefe confirme el recibido)')}</span>
                     {mias.map(t => (
                       <div key={t.id} className="fila-tarea">
                         <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
@@ -69,7 +69,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
               <div className={`tarea plantilla ${pl.every(t => ev.hechas[t.id]) ? 'lista' : ''}`}>
                 <div className="tarea-info">
                   <b><Icono n="tareas" s={14} /> Tareas de {plantillaDe(ev.tipo).nombre.toLowerCase()}</b>
-                  <span className="sub">No salen de la OP sino del tipo de evento. {libre ? '' : 'Confirma primero el recibido de tus OP.'}</span>
+                  <span className="sub">No salen de la OP sino del tipo de evento. {libre ? '' : esJefe(yo) ? 'Confirma primero el recibido de tus OP.' : 'Se habilitan cuando el jefe confirme el recibido de las OP.'}</span>
                   {pl.map(t => (
                     <div key={t.id} className="fila-tarea">
                       <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
