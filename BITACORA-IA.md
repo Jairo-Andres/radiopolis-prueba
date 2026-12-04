@@ -121,7 +121,7 @@ Probé cada regla de negocio con un caso que debía pasar y otro que debía fall
 | Subir el mismo PDF otra vez | Se ignora, sin versión ni correos nuevos | Correcto tras la corrección del punto 6 |
 | Enlace de recibido válido / alterado | 200 y confirmación registrada a nombre del jefe / 403 | Correcto |
 | Marcar tarea hecha sin evidencia / con foto | 400 / foto en Drive, `Tareas` y `Notas` actualizadas | Correcto |
-| Pauta pasa una OP a *Aprobada* | Se publica en menos de 5 minutos | OP90002 publicada con 4 tareas |
+| Pauta pasa una OP a *Aprobada* | Se publica en menos de 5 minutos | OP90002 publicada con 8 tareas (5 líneas, 5 áreas) |
 | Revisión diaria | Correo por jefe con vencidas y OP sin confirmar, resumen a Pauta | 6 correos correctos |
 | Tablero | Estado por área calculado con fórmulas | Correcto tras ajustar el separador regional |
 
@@ -134,7 +134,7 @@ Probé cada regla de negocio con un caso que debía pasar y otro que debía fall
 | Miembro de área (auxiliar) | Solo marca las tareas que le asignó su jefe; no reasigna ni confirma OP |
 | Confirmar recibido | Solo el jefe; el área pasa a "Lista" cuando además termina sus tareas |
 | Desmarcar una tarea hecha | Pide confirmación y queda en la auditoría |
-| Lectura de IA con baja confianza | No se puede publicar hasta corregir; la suma avisa si no cuadra |
+| Lectura de IA con baja confianza | No se puede publicar hasta que Pauta revise el campo; si la suma no cuadra, avisa |
 | Celular, tablet y PC | Menú, tablas y visor de documentos usables en pantallas pequeñas |
 | Diagramas Mermaid del documento | Se dibujan sin errores en GitHub |
 | Asignar una tarea a un auxiliar | Solo el jefe de esa área; otro jefe o un auxiliar no ven la opción |

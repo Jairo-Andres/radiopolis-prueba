@@ -69,13 +69,13 @@ Prioridad baja:
 9. ¿El texto de las cuñas/menciones viene en algún documento o lo entrega la agencia aparte?
 10. ¿Se necesita reporte posterior al evento (evidencias, cumplimiento de pauta)?
 
-### 1.4 Supuestos (si no hay respuesta)
+### 1.4 Supuestos
 
 - S1. Cotización BTL y orden del cliente son PDF/Excel que una persona adjunta manualmente al evento.
 - S2. Un ajuste mantiene el número de OP y genera una **nueva versión**; la versión anterior queda como historial, nunca se borra.
 - S3. Pauta crea o confirma el evento al cargar la primera OP (es quien emite la OP y ya conoce el evento).
 - S4. Volumen bajo–medio: decenas de eventos al mes, no miles. Esto pesa en la elección de herramientas.
-- S5. "Lista" por área = acusó recibo de la última versión **y** completó sus tareas.
+- S5. "Lista" por área = confirmó el recibido de la última versión **y** completó sus tareas.
 - S6. La IA nunca publica sola: lo que extrae queda en borrador hasta que una persona de Pauta lo confirma.
 - S7. Los valores en pesos se ocultan por rol en el sistema, no solo en la interfaz.
 - S8. La **cotización BTL la adjunta BTL** (la produce y ve valores) y la **orden del cliente la adjunta Comercial** (es quien la recibe del cliente o la agencia). La cotización solo se exige si alguna línea de la OP le toca a BTL. *Pregunta para William: ¿la orden del cliente llega a Comercial o a Pauta?*
@@ -506,8 +506,8 @@ erDiagram
   }
   REGLAS_AREA {
     int id PK
-    text medio_patron
-    text formato_patron
+    text campo "medio, programa o formato"
+    text contiene "texto que se busca"
     int prioridad
     int area_id FK
     text plantilla_tarea

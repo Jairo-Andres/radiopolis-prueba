@@ -54,7 +54,7 @@ La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que 
 
 ### Plazos, calendario, ejecución y métricas
 
-- **Fechas límite y responsable por tarea:** cada tarea nace con el plazo de su área (Pauta 3 días antes del evento, Radio y Digital 1 día antes, BTL y Técnica el día del montaje). El área o Pauta pueden cambiar la fecha y asignar a otra persona del área. Las vencidas se ven en rojo, la campana avisa de lo que vence hoy o mañana y el panel las cuenta en "Lo que te toca hacer".
+- **Fechas límite y responsable por tarea:** cada tarea nace con el plazo de su área (Pauta 3 días antes del evento, Radio y Digital 1 día antes, BTL y Técnica el día del montaje). El jefe del área o el de Pauta pueden cambiar la fecha; solo el jefe del área asigna la tarea a otra persona de su equipo. Las vencidas se ven en rojo, la campana avisa de lo que vence hoy o mañana y el panel las cuenta en "Lo que te toca hacer".
 - **Calendario:** mes con montajes, eventos y desmontajes, más los días en que vencen tareas. Marca **choques de agenda** cuando BTL o Técnica tienen dos eventos el mismo día. En celular se ve como agenda.
 - **Ejecución y cierre (pestaña del evento):** cada área registra cuánto ejecutó de su línea y sube evidencias (certificado de emisión, captura, foto). Comercial, Pauta o el administrador generan el **informe para el cliente** (vendido contra ejecutado, sin valores, imprimible como PDF) y Pauta cierra el evento.
 - **Métricas (Pauta, Comercial y administrador):** tiempo medio de confirmación por área, OP que llegaron con menos de 3 días, tareas vencidas, cumplimiento a tiempo y porcentaje ejecutado por evento.
@@ -82,7 +82,7 @@ El mismo hilo aparece en la pestaña **Conversación** del evento.
 
 ## Recorrido sugerido (5 minutos)
 
-1. **Ingresa con Google** como Analista de Pauta. En "Recordatorio por áreas" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" y busca "telefonía". Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
+1. **Ingresa con Google** como Analista de Pauta. En "Recordatorio por áreas" pulsa **Recordar** en Técnica. Luego, en el panel, filtra por "Eventos en riesgo" (queda el Festival); quita el filtro y busca "telefonía" (aparece el Concierto Parque Norte). Abre el Festival: lee "Sobre el evento", abre documentos (OP, cotización, orden del cliente) en el visor y compara la v1 y la v2 de OP90001.
 2. **Cargar OP → "Usar la OP de ejemplo OP90003":** la IA no está segura de la cantidad de promos (lee 48). Corrígela a 40 mirando el PDF: la suma pasa a verde y se habilita **Confirmar y publicar**. La Feria Universitaria ahora tiene un segundo patrocinador y nuevas áreas en "Falta confirmar".
 3. **Como Coordinador Digital → Mis tareas:** confirma el recibido de OP90003 y marca tareas. Abre la OP: el PDF original está bloqueado porque trae valores.
 4. **Conversaciones:** como Jefe de Técnica, en el hilo del Festival escribe con **@Pauta** y adjunta la cotización. Cambia a Analista de Pauta: la campana muestra la mención y al pulsarla abre el hilo; marca el mensaje como **acuerdo**. En el evento → **Tareas** solo puedes marcar las de tu área.
