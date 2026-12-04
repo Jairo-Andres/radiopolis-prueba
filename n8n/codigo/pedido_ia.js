@@ -1,0 +1,52 @@
+// Arma el pedido a la IA: el texto del PDF y un esquema fijo de salida.
+// La IA debe devolver la confianza de cada campo que no lee con claridad.
+const texto = $input.first().json.text || '';
+const archivo = $('PDF nuevo en OP entrantes').first().json.name || '';
+
+const esquema = {
+  type: 'object',
+  required: ['numero', 'cliente', 'lineas', 'total_neto', 'dudas'],
+  properties: {
+    numero: { type: 'string', description: 'Número de la OP, p. ej. OP90001' },
+    cliente: { type: 'string' },
+    agencia: { type: 'string' },
+    orden_cliente: { type: 'string' },
+    ejecutivo: { type: 'string' },
+    evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },
+    observaciones: { type: 'string' },
+    total_neto: { type: 'number', description: 'Total neto en pesos según el PDF' },
+    lineas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['medio', 'programa', 'formato', 'cantidad', 'valor_neto'],
+        properties: {
+          medio: { type: 'string' }, programa: { type: 'string' }, formato: { type: 'string' },
+          duracion: { type: ['number', 'null'] }, cantidad: { type: 'number' },
+          tarifa: { type: 'number' }, valor_neto: { type: 'number' },
+        },
+      },
+    },
+    dudas: {
+      type: 'array',
+      description: 'Campos que no se leen con claridad. Vacío si todo es legible.',
+      items: {
+        type: 'object', required: ['campo', 'leido', 'confianza', 'motivo'],
+        properties: { campo: { type: 'string' }, leido: { type: 'string' }, confianza: { type: 'number' }, motivo: { type: 'string' } },
+      },
+    },
+  },
+};
+
+const body = {
+  model: $env.RADIOPOLIS_MODELO || 'claude-sonnet-5-5',
+  max_tokens: 4000,
+  tools: [{ name: 'registrar_op', description: 'Registra los datos de una orden de pauta', input_schema: esquema }],
+  tool_choice: { type: 'tool', name: 'registrar_op' },
+  messages: [{
+    role: 'user',
+    content: `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +
+      `Si un número o texto no se lee con claridad, inclúyelo en "dudas" con tu confianza (0 a 1).\n\nArchivo: ${archivo}\n\n${texto}`,
+  }],
+};
+return [{ json: { body, archivo } }];

@@ -6,6 +6,7 @@ Del OP (orden de pauta en PDF) al evento listo: un lugar único por evento, tare
 |---|---|
 | Planificación, propuesta rápida y de largo plazo, diagramas (ER y arquitectura) | [docs/DOCUMENTO.md](docs/DOCUMENTO.md) |
 | Prototipo de frontend | [prototipo/](prototipo/) |
+| Propuesta rápida en n8n (flujos para importar) | [n8n/](n8n/) |
 | Bitácora de uso de IA | [BITACORA-IA.md](BITACORA-IA.md) |
 
 Todos los datos son ficticios. OP90001 v2 y OP90002 son las OP de ejemplo de la prueba; los demás PDF (OP90001 v1, OP90003, OP90010, OP90020, cotizaciones BTL y órdenes del cliente) se generaron con el mismo formato usando [scripts/generar_pdfs.py](scripts/generar_pdfs.py).

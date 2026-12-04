@@ -146,6 +146,8 @@ flowchart LR
 | 3. Tareas y evidencias | Envío del formulario | Marca la tarea, guarda la evidencia y la nota, y avisa al área si la nota es de otra. |
 | 4. Revisión diaria | Cron 7:00 a. m. | Plazos vencidos, áreas sin confirmar y documentos faltantes → recordatorios. |
 
+Los flujos 1 y 2 están en `n8n/` listos para importar (ver `n8n/README.md`); los 3 y 4 quedan descritos.
+
 **Hojas de Google Sheets:** `Eventos`, `OP`, `Versiones`, `Lineas` (con detalle del cliente), `Tareas` (área, responsable, fecha límite, estado), `Acuses`, `Evidencias`, `Notas`, `Usuarios` (área y si es jefe), `Reglas`, `Plantillas`, `Catalogo`, `Tablero`. Archivo aparte `Valores` con los pesos.
 
 ### 2.3 Plan de 2 semanas

@@ -1,0 +1,814 @@
+{
+  "name": "Radiopolis · 1 Ingesta de OP",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Nota n1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ],
+      "parameters": {
+        "content": "## 1 · Ingesta de OP\nUn PDF nuevo en la carpeta **OP entrantes** se lee con IA, se valida y, si todo cuadra, se guarda como versión nueva, se generan las tareas por área y se avisa **al jefe de cada área**, sin valores en pesos.\n\nSi algo no cuadra (sumas o un campo dudoso), la OP queda **Por revisar** y se avisa a Pauta. La IA nunca publica sola.\n\nAntes de usar: ver `n8n/README.md` (credenciales, ID de la hoja, carpeta y variables).",
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "t1",
+      "name": "PDF nuevo en OP entrantes",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_CARPETA_OP_ENTRANTES"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "d1",
+      "name": "Descargar PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "x1",
+      "name": "Extraer texto",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      }
+    },
+    {
+      "id": "p1",
+      "name": "Armar pedido a la IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Arma el pedido a la IA: el texto del PDF y un esquema fijo de salida.\n// La IA debe devolver la confianza de cada campo que no lee con claridad.\nconst texto = $input.first().json.text || '';\nconst archivo = $('PDF nuevo en OP entrantes').first().json.name || '';\n\nconst esquema = {\n  type: 'object',\n  required: ['numero', 'cliente', 'lineas', 'total_neto', 'dudas'],\n  properties: {\n    numero: { type: 'string', description: 'Número de la OP, p. ej. OP90001' },\n    cliente: { type: 'string' },\n    agencia: { type: 'string' },\n    orden_cliente: { type: 'string' },\n    ejecutivo: { type: 'string' },\n    evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },\n    observaciones: { type: 'string' },\n    total_neto: { type: 'number', description: 'Total neto en pesos según el PDF' },\n    lineas: {\n      type: 'array',\n      items: {\n        type: 'object',\n        required: ['medio', 'programa', 'formato', 'cantidad', 'valor_neto'],\n        properties: {\n          medio: { type: 'string' }, programa: { type: 'string' }, formato: { type: 'string' },\n          duracion: { type: ['number', 'null'] }, cantidad: { type: 'number' },\n          tarifa: { type: 'number' }, valor_neto: { type: 'number' },\n        },\n      },\n    },\n    dudas: {\n      type: 'array',\n      description: 'Campos que no se leen con claridad. Vacío si todo es legible.',\n      items: {\n        type: 'object', required: ['campo', 'leido', 'confianza', 'motivo'],\n        properties: { campo: { type: 'string' }, leido: { type: 'string' }, confianza: { type: 'number' }, motivo: { type: 'string' } },\n      },\n    },\n  },\n};\n\nconst body = {\n  model: $env.RADIOPOLIS_MODELO || 'claude-sonnet-5-5',\n  max_tokens: 4000,\n  tools: [{ name: 'registrar_op', description: 'Registra los datos de una orden de pauta', input_schema: esquema }],\n  tool_choice: { type: 'tool', name: 'registrar_op' },\n  messages: [{\n    role: 'user',\n    content: `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +\n      `Si un número o texto no se lee con claridad, inclúyelo en \"dudas\" con tu confianza (0 a 1).\\n\\nArchivo: ${archivo}\\n\\n${texto}`,\n  }],\n};\nreturn [{ json: { body, archivo } }];\n"
+      }
+    },
+    {
+      "id": "h1",
+      "name": "IA: PDF a JSON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Anthropic API (x-api-key)"
+        }
+      }
+    },
+    {
+      "id": "v1",
+      "name": "Validar extracción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida lo que devolvió la IA: que las líneas sumen el total y que no haya campos dudosos.\n// Si algo falla, la OP no se publica: queda \"Por revisar\" para Pauta.\nconst UMBRAL = 0.8; // confianza mínima para publicar sin revisión\nconst resp = $input.first().json;\nconst uso = (resp.content || []).find(c => c.type === 'tool_use');\nconst archivo = $('Armar pedido a la IA').first().json.archivo;\nif (!uso) return [{ json: { ok: false, archivo, numero: '', problemas: ['La IA no devolvió datos estructurados'] } }];\n\nconst op = uso.input;\nconst problemas = [];\nconst suma = (op.lineas || []).reduce((s, l) => s + (Number(l.valor_neto) || 0), 0);\nif (!op.lineas?.length) problemas.push('No se encontraron líneas');\nif (Math.abs(suma - Number(op.total_neto)) > 1) problemas.push(`Las líneas suman ${suma} y el total del PDF es ${op.total_neto}`);\nfor (const d of op.dudas || []) {\n  if (d.confianza < UMBRAL) problemas.push(`${d.campo}: se leyó \"${d.leido}\" con confianza ${Math.round(d.confianza * 100)} %. ${d.motivo}`);\n}\nif (!op.evento) problemas.push('No se identificó el evento en PRODUCTO ni en OBSERVACIONES');\nreturn [{ json: { ...op, archivo, ok: problemas.length === 0, problemas } }];\n"
+      }
+    },
+    {
+      "id": "i1",
+      "name": "¿Cuadra y sin dudas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ci1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "r1",
+      "name": "Fila Por revisar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        220
+      ],
+      "parameters": {
+        "jsCode": "// Deja la OP como \"Por revisar\" y arma el aviso a Pauta con los motivos.\nconst op = $('Validar extracción').first().json;\nconst motivos = op.problemas.map(p => `- ${p}`).join('\\n');\nreturn [{ json: {\n  numero: op.numero, version: '', cliente: op.cliente, evento: op.evento || '', archivo: op.archivo,\n  estado: 'Por revisar', motivos: op.problemas.join(' | '), fecha: new Date().toISOString(),\n  mensaje: `La OP ${op.numero || '(sin número)'} (archivo ${op.archivo}) no se publicó porque:\\n${motivos}\\n\\n` +\n    `Revísala contra el PDF, corrige la hoja OP/Lineas y cambia el estado a \"Aprobada\".`,\n} }];\n"
+      }
+    },
+    {
+      "id": "r2",
+      "name": "Guardar OP por revisar",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        220
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OP"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "name": "Avisar a Pauta",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1980,
+        220
+      ],
+      "parameters": {
+        "sendTo": "={{ $env.RADIOPOLIS_CORREO_PAUTA }}",
+        "subject": "=Revisar {{ $('Validar extracción').first().json.numero }} antes de publicar",
+        "emailType": "text",
+        "message": "={{ $('Fila Por revisar').first().json.mensaje }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "Leer líneas anteriores",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        -120
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Lineas"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "l2",
+      "name": "Leer reglas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        -120
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reglas"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "l3",
+      "name": "Leer catálogo",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        -120
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Catalogo"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "l4",
+      "name": "Leer usuarios",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        -120
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Usuarios"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "f1",
+      "name": "Filas de líneas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "// Filas para la hoja Lineas (una por línea de la OP, con su versión). Los valores en pesos\n// van aquí porque esta hoja solo la ven Comercial, Pauta y BTL (archivo aparte en producción).\nconst op = $('Validar extracción').first().json;\n// La versión se calcula con las líneas ya guardadas de esta OP (se leen antes de escribir)\nconst previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);\nconst v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;\nconst ahora = new Date().toISOString();\nreturn op.lineas.map((l, i) => ({ json: {\n  op: op.numero, version: v, linea: i, evento: op.evento, cliente: op.cliente,\n  medio: l.medio, programa: l.programa, formato: l.formato, duracion: l.duracion ?? '',\n  cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto,\n  detalle_cliente: '', registrada: ahora,\n} }));\n"
+      }
+    },
+    {
+      "id": "g1",
+      "name": "Guardar líneas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2640,
+        -120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Lineas"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "c1",
+      "name": "Versionar y asignar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "// Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.\n// Devuelve un ítem por área con el correo para su jefe (sin valores en pesos).\nconst crypto = require('crypto');\nconst op = $('Validar extracción').first().json;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);\nconst reglas = filas('Leer reglas');      // campo | contiene | areas (\"BTL, Técnica\") — en orden\nconst catalogo = filas('Leer catálogo');  // contiene | nombre | entrega | prueba\nconst usuarios = filas('Leer usuarios');  // nombre | correo | area | jefe (SI/NO) | activo (SI/NO)\n\nconst version = anteriores.length ? Math.max(...anteriores.map(r => Number(r.version))) + 1 : 1;\nconst previas = anteriores.filter(r => Number(r.version) === version - 1);\nconst clave = l => `${l.medio}|${l.programa}|${l.formato}`;\nconst cambios = [];\nfor (const l of op.lineas) {\n  const p = previas.find(x => clave(x) === clave(l));\n  if (!p) { if (version > 1) cambios.push(`Nueva: ${l.formato} · ${l.medio} × ${l.cantidad}`); }\n  else if (Number(p.cantidad) !== Number(l.cantidad)) cambios.push(`${l.formato} · ${l.medio}: ${p.cantidad} → ${l.cantidad}`);\n}\nfor (const p of previas) if (!op.lineas.some(l => clave(l) === clave(p))) cambios.push(`Eliminada: ${p.formato} · ${p.medio}`);\n\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst areasDe = l => {\n  const r = reglas.find(x => String(l[x.campo] || '').toUpperCase().includes(String(x.contiene).toUpperCase()));\n  return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];\n};\nconst productoDe = l => catalogo.find(p => l.formato.toUpperCase().includes(String(p.contiene).toUpperCase()));\nconst firmar = txt => crypto.createHmac('sha256', $env.RADIOPOLIS_SECRETO).update(txt).digest('hex').slice(0, 32);\n\nconst porArea = {};\nop.lineas.forEach((l, i) => {\n  const p = productoDe(l);\n  for (const area of areasDe(l)) (porArea[area] ||= []).push({\n    linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,\n    entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',\n  });\n});\n\nconst sinArea = op.lineas.filter(l => !areasDe(l).length).length;\nconst salida = []; // un ítem por área; si no tiene jefe, sale sin correo y se avisa a Pauta\nfor (const [area, tareas] of Object.entries(porArea)) {\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, cambios, tareas } }); continue }\n  const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);\n  const enlace = `${$env.RADIOPOLIS_URL_RECIBIDO}?op=${encodeURIComponent(op.numero)}&v=${version}` +\n    `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;\n  const lista = tareas.map(t => `<li><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}</li>`).join('');\n  salida.push({ json: {\n    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, cambios, tareas, sinArea,\n    asunto: version > 1 ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`,\n    mensaje: `<p>Hola, ${jefe.nombre}. ${version > 1 ? `La OP <b>${op.numero}</b> cambió a la versión ${version}.` : `Llegó la OP <b>${op.numero}</b>.`} ` +\n      `Evento: <b>${op.evento}</b> · Cliente: ${op.cliente}.</p>` +\n      (cambios.length ? `<p><b>Qué cambió:</b></p><ul>${cambios.map(c => `<li>${c}</li>`).join('')}</ul>` : '') +\n      `<p><b>Lo que le toca a ${area}:</b></p><ul>${lista}</ul>` +\n      `<p><a href=\"${enlace}\" style=\"background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none\">Confirmar recibido de la v${version}</a></p>` +\n      `<p style=\"color:#666;font-size:12px\">Este enlace es personal: confirma a tu nombre que ${area} recibió esta versión.</p>`,\n  } });\n}\nreturn salida;\n"
+      }
+    },
+    {
+      "id": "f2",
+      "name": "Filas de tareas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "// Filas para la hoja Tareas: una por tarea y área. Responsable y fecha límite los fija el jefe en la hoja.\nconst ahora = new Date().toISOString();\nreturn $input.all().flatMap(({ json: a }) => a.tareas.map(t => ({ json: {\n  evento: a.evento, op: a.numero, version: a.version, linea: t.linea, area: a.area,\n  tarea: t.tarea, entrega: t.entrega, prueba: t.prueba,\n  responsable: '', fecha_limite: '', estado: 'Pendiente', creada: ahora,\n} })));\n"
+      }
+    },
+    {
+      "id": "g2",
+      "name": "Guardar tareas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3300,
+        -260
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tareas"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "i3",
+      "name": "¿El área tiene jefe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ci3",
+              "leftValue": "={{ !!$json.correo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "m1",
+      "name": "Aviso al jefe de cada área",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3300,
+        -20
+      ],
+      "parameters": {
+        "sendTo": "={{ $json.correo }}",
+        "subject": "={{ $json.asunto }}",
+        "emailType": "html",
+        "message": "={{ $json.mensaje }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "m2",
+      "name": "Avisar a Pauta: área sin jefe",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3300,
+        160
+      ],
+      "parameters": {
+        "sendTo": "={{ $env.RADIOPOLIS_CORREO_PAUTA }}",
+        "subject": "={{ $json.area }} no tiene jefe activo",
+        "emailType": "text",
+        "message": "=La OP {{ $json.numero }} (v{{ $json.version }}) le asigna tareas a {{ $json.area }}, pero el área no tiene jefe activo en la hoja Usuarios. Nadie recibió el aviso.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail Radiopolis"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "PDF nuevo en OP entrantes": {
+      "main": [
+        [
+          {
+            "node": "Descargar PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar PDF": {
+      "main": [
+        [
+          {
+            "node": "Extraer texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer texto": {
+      "main": [
+        [
+          {
+            "node": "Armar pedido a la IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar pedido a la IA": {
+      "main": [
+        [
+          {
+            "node": "IA: PDF a JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: PDF a JSON": {
+      "main": [
+        [
+          {
+            "node": "Validar extracción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar extracción": {
+      "main": [
+        [
+          {
+            "node": "¿Cuadra y sin dudas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cuadra y sin dudas?": {
+      "main": [
+        [
+          {
+            "node": "Leer líneas anteriores",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fila Por revisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fila Por revisar": {
+      "main": [
+        [
+          {
+            "node": "Guardar OP por revisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar OP por revisar": {
+      "main": [
+        [
+          {
+            "node": "Avisar a Pauta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer líneas anteriores": {
+      "main": [
+        [
+          {
+            "node": "Leer reglas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer reglas": {
+      "main": [
+        [
+          {
+            "node": "Leer catálogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer catálogo": {
+      "main": [
+        [
+          {
+            "node": "Leer usuarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer usuarios": {
+      "main": [
+        [
+          {
+            "node": "Filas de líneas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas de líneas": {
+      "main": [
+        [
+          {
+            "node": "Guardar líneas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar líneas": {
+      "main": [
+        [
+          {
+            "node": "Versionar y asignar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Versionar y asignar": {
+      "main": [
+        [
+          {
+            "node": "Filas de tareas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿El área tiene jefe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas de tareas": {
+      "main": [
+        [
+          {
+            "node": "Guardar tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿El área tiene jefe?": {
+      "main": [
+        [
+          {
+            "node": "Aviso al jefe de cada área",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar a Pauta: área sin jefe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

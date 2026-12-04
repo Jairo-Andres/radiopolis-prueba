@@ -1,0 +1,271 @@
+{
+  "name": "Radiopolis · 2 Confirmar recibido",
+  "nodes": [
+    {
+      "id": "n2",
+      "name": "Nota n2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ],
+      "parameters": {
+        "content": "## 2 · Confirmar recibido\nEl botón **Recibido** del correo abre este webhook. Solo vale si el enlace está firmado (no se puede inventar ni editar) y si quien lo recibió **sigue siendo el jefe activo** de esa área según la hoja Usuarios. Queda en la hoja Acuses: área, OP, versión, quién y cuándo.",
+        "width": 480,
+        "height": 200
+      }
+    },
+    {
+      "id": "w1",
+      "name": "Clic en Recibido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "radiopolis-recibido",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "radiopolis-recibido"
+    },
+    {
+      "id": "u1",
+      "name": "Leer usuarios",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Usuarios"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "k1",
+      "name": "Validar jefe y firma",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el clic en \"Recibido\": la firma del enlace y que el correo siga siendo el jefe activo del área.\nconst crypto = require('crypto');\nconst q = $('Clic en Recibido').first().json.query || {};\nconst usuarios = $input.all().map(i => i.json);\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst esperada = crypto.createHmac('sha256', $env.RADIOPOLIS_SECRETO)\n  .update(`${q.op}|${q.v}|${q.area}|${q.correo}`).digest('hex').slice(0, 32);\nconst jefe = usuarios.find(u => String(u.correo).toLowerCase() === String(q.correo || '').toLowerCase() && u.area === q.area);\nconst pagina = (titulo, texto) => `<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">` +\n  `<body style=\"font-family:system-ui;max-width:480px;margin:60px auto;padding:0 16px\"><h2>${titulo}</h2><p>${texto}</p></body>`;\n\nlet error = '';\nif (!q.t || q.t !== esperada) error = 'El enlace no es válido o fue modificado.';\nelse if (!jefe || !si(jefe.activo)) error = 'Tu usuario no está activo en esa área.';\nelse if (!si(jefe.jefe)) error = `Ya no eres jefe de ${q.area}: el recibido lo confirma el jefe actual.`;\n\nif (error) return [{ json: { valido: false, html: pagina('No se registró el recibido', error) } }];\nconst ahora = new Date().toISOString();\nreturn [{ json: {\n  valido: true, area: q.area, op: q.op, version: Number(q.v), confirmo: jefe.nombre, correo: jefe.correo, fecha: ahora,\n  html: pagina('Recibido registrado', `${q.area} confirmó la versión ${q.v} de ${q.op}. Queda a nombre de ${jefe.nombre}.`),\n} }];\n"
+      }
+    },
+    {
+      "id": "i2",
+      "name": "¿Es válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ci2",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1",
+      "name": "Guardar acuse",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Acuses"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "o1",
+      "name": "Responder: registrado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Validar jefe y firma').first().json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "o2",
+      "name": "Responder: no válido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Clic en Recibido": {
+      "main": [
+        [
+          {
+            "node": "Leer usuarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer usuarios": {
+      "main": [
+        [
+          {
+            "node": "Validar jefe y firma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar jefe y firma": {
+      "main": [
+        [
+          {
+            "node": "¿Es válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es válido?": {
+      "main": [
+        [
+          {
+            "node": "Guardar acuse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: no válido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar acuse": {
+      "main": [
+        [
+          {
+            "node": "Responder: registrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
