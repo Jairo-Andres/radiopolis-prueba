@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { AREAS, AREAS_CON_VALORES, PERMISOS, PLANTILLAS, PLAZOS, QUE_HACE, areasDeLinea, iniciales } from './data.js'
+import { AREAS, AREAS_CON_VALORES, PERMISOS, PLAZOS, QUE_HACE, areasDeLinea, esJefe, iniciales } from './data.js'
 import { Confirmar, Icono, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 
-const VACIO_U = { nombre: '', email: '', area: 'Pauta', rol: 'usuario', activo: true }
+const VACIO_U = { nombre: '', email: '', area: 'Pauta', rol: 'usuario', activo: true, jefe: false }
 
 function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
   const [u, setU] = useState(inicial)
@@ -28,6 +28,8 @@ function FormUsuario({ inicial, usuarios, yoId, cerrar, guardar }) {
           <label>Área<select value={u.area || ''} onChange={e => set('area', e.target.value || null)}>
             {u.rol === 'admin' && <option value="">Sin área</option>}{AREAS.map(a => <option key={a}>{a}</option>)}</select></label>
         </div>
+        {u.area && <label className="check"><input type="checkbox" checked={esJefe(u)} onChange={e => set('jefe', e.target.checked)} />
+          <span>Jefe de {u.area}<span className="sub">Asigna responsables y cambia fechas límite de las tareas de {u.area}. Si no es jefe, solo marca sus tareas.</span></span></label>}
         <label className="check"><input type="checkbox" checked={u.activo} onChange={e => set('activo', e.target.checked)} />Usuario activo (puede ingresar)</label>
         {problema && <p className="error-campo bloque"><Icono n="alerta" s={13} />{problema}</p>}
         <p className="sub">{u.area ? `Con el área ${u.area} ${AREAS_CON_VALORES.includes(u.area) ? 'verá' : 'no verá'} valores en pesos.` : 'Sin área: administra la plataforma pero no ve valores ni tiene tareas.'}</p>
@@ -57,6 +59,35 @@ function FormRegla({ inicial, cerrar, guardar }) {
   )
 }
 
+function FormPlantilla({ inicial, existentes, cerrar, guardar }) {
+  const [p, setP] = useState({ ...inicial.plantilla, tareas: inicial.plantilla.tareas.map(t => ({ ...t })) })
+  const setT = (i, k, v) => setP({ ...p, tareas: p.tareas.map((t, j) => j === i ? { ...t, [k]: v } : t) })
+  const agregar = () => setP({ ...p, tareas: [...p.tareas, { id: `t${Date.now().toString(36)}`, area: 'BTL', desc: '' }] })
+  const quitar = i => setP({ ...p, tareas: p.tareas.filter((_, j) => j !== i) })
+  const clave = inicial.clave || p.nombre.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const repetido = !inicial.clave && (existentes[clave] || clave === 'otro')
+  const valido = p.nombre.trim() && !repetido && p.tareas.every(t => t.desc.trim())
+  return (
+    <Modal titulo={<><Icono n="tareas" />{inicial.clave ? `Editar plantilla · ${inicial.plantilla.nombre}` : 'Nuevo tipo de evento'}</>} sub="Cada tarea se crea para su área en los eventos de este tipo, si esa área participa." cerrar={cerrar} ancho={680} alto="auto">
+      <div className="form">
+        <label>Nombre del tipo<input value={p.nombre} onChange={e => setP({ ...p, nombre: e.target.value })} placeholder="Ej.: Activación en centro comercial" />
+          {repetido && p.nombre.trim() && <span className="error-campo">Ya existe un tipo con ese nombre.</span>}</label>
+        <label>Tareas</label>
+        <ul className="editor-tareas">{p.tareas.map((t, i) => (
+          <li key={t.id}>
+            <select value={t.area} onChange={e => setT(i, 'area', e.target.value)} aria-label="Área">{AREAS.map(a => <option key={a}>{a}</option>)}</select>
+            <input value={t.desc} onChange={e => setT(i, 'desc', e.target.value)} placeholder="Qué hay que hacer" aria-label="Tarea" />
+            <button className="icono-btn rojo" title="Quitar tarea" onClick={() => quitar(i)}><Icono n="basura" s={14} /></button>
+          </li>))}</ul>
+        <button className="btn" onClick={agregar}><Icono n="mas" s={14} />Agregar tarea</button>
+        {inicial.clave && <p className="sub">Si quitas una tarea, desaparece de los eventos de este tipo aunque ya estuviera marcada.</p>}
+        <div className="acciones"><button className="btn primario" disabled={!valido} onClick={() => { guardar({ clave, plantilla: { nombre: p.nombre.trim(), tareas: p.tareas.map(t => ({ ...t, desc: t.desc.trim() })) } }); cerrar() }}>Guardar</button>
+          <button className="btn" onClick={cerrar}>Cancelar</button></div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function Admin({ estado, dispatch }) {
   const [tab, setTab] = useState('usuarios')
   const [editU, setEditU] = useState(null)
@@ -64,6 +95,9 @@ export default function Admin({ estado, dispatch }) {
   const [filtroAud, setFiltroAud] = useState('')
   const [eventoAud, setEventoAud] = useState('')
   const [borrar, setBorrar] = useState(null)
+  const [editP, setEditP] = useState(null) // { clave, plantilla }
+  const [borrarP, setBorrarP] = useState(null)
+  const { plantillas } = estado
   const { usuarios, reglas, auditoria } = estado
   const lineasPrueba = [...new Map(estado.eventos.flatMap(e => e.ops.flatMap(o => o.versiones.at(-1).lineas))
     .map(l => [`${l.medio}|${l.programa}|${l.formato}`, l])).values()]
@@ -86,12 +120,13 @@ export default function Admin({ estado, dispatch }) {
           <div className="caja-cab"><p className="sub">Quién entra a la plataforma, de qué área es y con qué rol. Desactivar no borra su historial.</p>
             <button className="btn primario" onClick={() => setEditU(VACIO_U)}><Icono n="mas" s={14} />Nuevo usuario</button></div>
           <div className="tabla"><table>
-            <thead><tr><th>Usuario</th><th>Área</th><th>Rol</th><th>Ve valores $</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Usuario</th><th>Área</th><th>Rol</th><th>En el área</th><th>Ve valores $</th><th>Estado</th><th></th></tr></thead>
             <tbody>{usuarios.map(u => (
               <tr key={u.id} className={u.activo ? '' : 'inactivo'}>
                 <td><span className="celda-area"><span className="avatar">{iniciales(u.area || 'AD')}</span><div>{u.nombre}<span className="sub">{u.email}</span></div></span></td>
                 <td>{u.area || <span className="sub">—</span>}</td>
                 <td>{u.rol === 'admin' ? <span className="badge proceso">Administrador</span> : 'Usuario'}</td>
+                <td>{!u.area ? <span className="sub">—</span> : esJefe(u) ? <span className="badge lista">Jefe</span> : <span className="badge na">Miembro</span>}</td>
                 <td>{AREAS_CON_VALORES.includes(u.area) ? <span className="badge lista">Sí</span> : <span className="badge na">No</span>}</td>
                 <td>{u.activo ? <span className="badge lista">Activo</span> : <span className="badge na">Inactivo</span>}</td>
                 <td className="num"><button className="btn chico" onClick={() => setEditU(u)}>Editar</button></td>
@@ -103,13 +138,14 @@ export default function Admin({ estado, dispatch }) {
         <div className="caja">
           <p className="sub">Permisos fijados por la regla de negocio. En la propuesta de largo plazo se aplican en la base de datos con Row Level Security, no solo en la pantalla.</p>
           <div className="tabla"><table>
-            <thead><tr><th>Área</th><th>Qué hace</th><th>Ve valores $</th><th>Carga OP</th><th>Crea eventos</th><th>Adjunta documentos</th><th>Usuarios</th></tr></thead>
+            <thead><tr><th>Área</th><th>Qué hace</th><th>Ve valores $</th><th>Carga OP</th><th>Crea eventos</th><th>Adjunta documentos</th><th>Jefe</th><th>Usuarios</th></tr></thead>
             <tbody>{AREAS.map(a => (
               <tr key={a}>
                 <td><span className="celda-area"><span className="avatar">{iniciales(a)}</span>{a}</span></td>
                 <td>{QUE_HACE[a]}</td>
                 {[AREAS_CON_VALORES, PERMISOS.cargarOP, PERMISOS.crearEvento, PERMISOS.adjuntar].map((p, i) =>
                   <td key={i}>{p.includes(a) ? <Icono n="check" s={15} /> : <span className="sub">—</span>}</td>)}
+                <td>{usuarios.filter(u => u.area === a && u.activo && esJefe(u)).map(u => u.nombre).join(', ') || <span className="tag falta">Sin jefe</span>}</td>
                 <td>{usuarios.filter(u => u.area === a && u.activo).length}</td>
               </tr>))}</tbody>
           </table></div>
@@ -149,10 +185,14 @@ export default function Admin({ estado, dispatch }) {
 
       {tab === 'plantillas' && (
         <div className="caja">
-          <p className="sub">Tareas que se suman a cada evento según su tipo, además de las que salen de las líneas de la OP. Solo aplican a las áreas que participan en el evento y usan su fecha límite normal. En producción el administrador las edita aquí.</p>
-          <div className="plantillas">{Object.entries(PLANTILLAS).map(([k, p]) => (
+          <div className="caja-cab"><p className="sub">Tareas que se suman a cada evento según su tipo, además de las que salen de las líneas de la OP. Solo aplican a las áreas que participan en el evento y usan su fecha límite normal. Los cambios se aplican de inmediato a los eventos de ese tipo.</p>
+            <button className="btn primario" onClick={() => setEditP({ clave: null, plantilla: { nombre: '', tareas: [] } })}><Icono n="mas" s={14} />Nuevo tipo de evento</button></div>
+          <div className="plantillas">{Object.entries(plantillas).map(([k, p]) => (
             <div key={k} className="plantilla">
               <h3><Icono n="tareas" />{p.nombre}<span className="sub">{estado.eventos.filter(e => e.tipo === k).length} eventos</span></h3>
+              <div className="plantilla-acciones"><button className="btn chico" onClick={() => setEditP({ clave: k, plantilla: p })}>Editar</button>
+                <button className="icono-btn rojo" title="Eliminar tipo" onClick={() => setBorrarP(k)}><Icono n="basura" s={14} /></button></div>
+              {!p.tareas.length && <p className="sub">Sin tareas todavía.</p>}
               <ul>{p.tareas.map(x => <li key={x.desc}><span className="tag">{x.area}</span><div>{x.desc}<span className="sub">Vence {PLAZOS[x.area].texto}</span></div></li>)}</ul>
             </div>))}</div>
         </div>)}
@@ -183,6 +223,15 @@ export default function Admin({ estado, dispatch }) {
           <p>Las tareas de todos los eventos se recalculan con las reglas que queden. Queda registrado en la auditoría.</p>
           {sinRegla.length > 0 ? <p className="confirmar-nota ambar"><b>{sinRegla.length} {sinRegla.length === 1 ? 'línea quedará' : 'líneas quedarán'} sin área:</b> {sinRegla.map(l => `${l.formato.toLowerCase()} (${l.medio})`).join(', ')}. Nadie recibiría esas tareas.</p>
             : <p className="confirmar-nota">Ninguna línea de las OP cargadas se queda sin área.</p>}
+        </Confirmar>
+      })()}
+      {editP && <FormPlantilla inicial={editP} existentes={plantillas} cerrar={() => setEditP(null)} guardar={x => dispatch({ type: 'guardarPlantilla', ...x })} />}
+      {borrarP && (() => {
+        const n = estado.eventos.filter(e => e.tipo === borrarP).length
+        return <Confirmar titulo="Eliminar tipo de evento" sub={plantillas[borrarP].nombre} icono="basura" tono={n ? 'ambar' : 'pri'} textoAceptar="Eliminar" tonoAceptar={n ? 'ambar' : 'primario'}
+          aceptar={() => dispatch({ type: 'borrarPlantilla', clave: borrarP })} cerrar={() => setBorrarP(null)}>
+          <p>Se borran sus {plantillas[borrarP].tareas.length} tareas de plantilla. Queda en la auditoría.</p>
+          {n > 0 && <p className="confirmar-nota ambar"><b>{n} {n === 1 ? 'evento usa' : 'eventos usan'} este tipo.</b> Pasarán a “Otro (sin plantilla)” y perderán estas tareas, incluidas las ya marcadas.</p>}
         </Confirmar>
       })()}
       {editR && <FormRegla inicial={editR} cerrar={() => setEditR(null)} guardar={r => dispatch({ type: 'guardarRegla', regla: r })} />}

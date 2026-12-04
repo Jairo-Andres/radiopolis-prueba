@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { AREAS_CON_VALORES, HOY, PERMISOS, PLANTILLAS, TIPOS_EVENTO, configurarReglas, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
+import { AREAS_CON_VALORES, HOY, PERMISOS, configurarPlantillas, configurarReglas, plantillaDe, tiposEvento, fecha, iniciales, pendientesDeArea, sumarDias, tareasDeEvento } from './data.js'
 import { cargarEstado, guardarEstado, reducer } from './store.js'
 import { Confirmar, Icono, Modal, Visor } from './ui.jsx'
 import Panel, { perfilDe } from './Panel.jsx'
@@ -30,8 +30,8 @@ function NuevoEvento({ cerrar, crear }) {
           <label>Montaje<input type="date" value={d.montaje} max={d.inicio} onChange={e => set('montaje', e.target.value)} /><span className="sub">Fecha límite de BTL y Técnica</span></label>
           <label>Desmontaje<input type="date" value={d.desmontaje} min={d.fin} onChange={e => set('desmontaje', e.target.value)} /></label>
         </div>
-        <label>Tipo de evento<select value={d.tipo} onChange={e => set('tipo', e.target.value)}>{TIPOS_EVENTO.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-          {PLANTILLAS[d.tipo] ? <span className="sub">Suma {PLANTILLAS[d.tipo].tareas.length} tareas de plantilla ({PLANTILLAS[d.tipo].tareas.map(t => t.area).join(', ')}) cuando lleguen las OP.</span>
+        <label>Tipo de evento<select value={d.tipo} onChange={e => set('tipo', e.target.value)}>{tiposEvento().map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          {plantillaDe(d.tipo) ? <span className="sub">Suma {plantillaDe(d.tipo).tareas.length} tareas de plantilla ({plantillaDe(d.tipo).tareas.map(t => t.area).join(', ')}) cuando lleguen las OP.</span>
             : <span className="sub">Solo tendrá las tareas que salen de las OP.</span>}</label>
         <label>Lugar<input value={d.lugar} onChange={e => set('lugar', e.target.value)} placeholder="Ej.: Estadio de Ejemplo, Bogotá" /></label>
         <label>Horario<input value={d.horario} onChange={e => set('horario', e.target.value)} placeholder="Ej.: Montaje 9 abr 14:00 · Evento 7:00 a 13:00" /></label>
@@ -46,6 +46,7 @@ export default function App() {
   const [s, dispatch] = useReducer(reducer, null, cargarEstado)
   useEffect(() => { guardarEstado(s) }, [s])
   configurarReglas(s.reglas)
+  configurarPlantillas(s.plantillas)
   const yo = s.usuarios.find(u => u.id === s.usuarioId && u.activo) || s.usuarios.find(u => u.activo)
   const esAdmin = yo.rol === 'admin'
   // Comercial, Pauta y BTL pueden ver valores; BTL los tiene ocultos por defecto porque no los necesita para producir

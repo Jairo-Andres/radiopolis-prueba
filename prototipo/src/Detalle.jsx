@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, AREAS_CON_VALORES, PERMISOS, PLANTILLAS, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
+import { AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
@@ -59,7 +59,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
         <div className="hero-info">
           <h1>{ev.nombre}</h1>
           <span className="meta"><Icono n="calendario" s={14} />{fecha(ev.inicio)} – {fecha(ev.fin)}<Icono n="lugar" s={14} />{ev.lugar}<Icono n="usuario" s={14} />Responsable: {ev.responsable}</span>
-          <div className="chips">{PLANTILLAS[ev.tipo] && <span className="chip tipo"><Icono n="tareas" s={12} />{PLANTILLAS[ev.tipo].nombre}</span>}{ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
+          <div className="chips">{plantillaDe(ev.tipo) && <span className="chip tipo"><Icono n="tareas" s={12} />{plantillaDe(ev.tipo).nombre}</span>}{ev.ops.map(op => <span key={op.numero} className="chip">{op.cliente}</span>)}
             {!ev.ops.length && <span className="chip gris">Sin patrocinadores todavía</span>}</div>
         </div>
         <div className="hero-dato"><Anillo valor={listas} total={activas.length} /><span className="sub">áreas listas</span></div>
@@ -187,7 +187,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
             </div>)}
 
           <div className="caja">
-            <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación{PLANTILLAS[ev.tipo] ? <>, más las de la plantilla <b>{PLANTILLAS[ev.tipo].nombre}</b> (marcadas “Plantilla”)</> : ''}. <b>Cada área marca solo las suyas</b>; las de otras áreas aparecen para que veas cómo van. Pauta puede ajustar fechas límite y responsables.</p>
+            <p className="sub">Las tareas salen de cada línea de la OP vigente según las reglas de asignación{plantillaDe(ev.tipo) ? <>, más las de la plantilla <b>{plantillaDe(ev.tipo).nombre}</b> (marcadas “Plantilla”)</> : ''}. <b>Cada área marca solo las suyas</b>; las de otras áreas aparecen para que veas cómo van. El jefe de cada área asigna responsables y ajusta fechas; Pauta también puede mover fechas.</p>
             {orden.map(a => {
               const ts = tareas.filter(t => t.area === a)
               if (!ts.length) return null
@@ -212,7 +212,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                             </div>}
                         <span className="meta-tarea">
                           {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op || 'tus OP'}</span>}
-                          <MetaTarea ev={ev} t={t} usuarios={s.usuarios} editable={mia || yo.area === 'Pauta'} dispatch={dispatch} />
+                          <MetaTarea ev={ev} t={t} usuarios={s.usuarios} yo={yo} dispatch={dispatch} />
                         </span>
                       </div>)
                   })}

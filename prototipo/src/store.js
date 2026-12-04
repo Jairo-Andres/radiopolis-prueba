@@ -1,11 +1,12 @@
 // Estado de la demo en memoria. Cada acción deja registro en la auditoría,
 // como lo harían los triggers de PostgreSQL en la propuesta de largo plazo.
-import { AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea } from './data.js'
+import { PLANTILLAS_INICIALES, AUDITORIA_INICIAL, EVENTOS_INICIALES, HOY, NOTIFICACIONES_INICIALES, REGLAS_INICIALES, USUARIOS_INICIALES, AREAS, GENERAL_INICIAL, areasDeLinea, menciones, opsDeArea , esJefe } from './data.js'
 
 export const estadoInicial = {
   eventos: EVENTOS_INICIALES,
   usuarios: USUARIOS_INICIALES,
   reglas: REGLAS_INICIALES,
+  plantillas: PLANTILLAS_INICIALES,
   auditoria: AUDITORIA_INICIAL,
   notificaciones: NOTIFICACIONES_INICIALES,
   general: GENERAL_INICIAL,
@@ -14,7 +15,7 @@ export const estadoInicial = {
 }
 
 // La demo se guarda en el navegador para que un recargo no borre lo hecho
-const CLAVE = 'radiopolis-demo-v2'
+const CLAVE = 'radiopolis-demo-v3'
 export function cargarEstado() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE))
@@ -104,11 +105,13 @@ export function reducer(s, a) {
     }
 
     case 'plazo': {
+      if (!(esJefe(yo) && (yo.area === a.tarea.area || yo.area === 'Pauta'))) return s
       const n = editarEvento(s, a.eventoId, e => ({ ...e, limites: { ...e.limites, [a.tarea.id]: a.limite } }))
       return conAuditoria(n, yo.nombre, 'Cambió fecha límite', `${a.tarea.desc.toLowerCase().slice(0, 50)} → ${a.limite} · ${ev.nombre}`)
     }
 
     case 'asignar': {
+      if (!(yo.area === a.tarea.area && esJefe(yo))) return s // solo el jefe del área asigna
       const u = s.usuarios.find(x => x.id === a.usuarioId)
       const n = editarEvento(s, a.eventoId, e => ({ ...e, responsables: { ...e.responsables, [a.tarea.id]: a.usuarioId } }))
       return conAuditoria(n, yo.nombre, 'Asignó responsable', `${u.nombre}: ${a.tarea.desc.toLowerCase().slice(0, 50)} · ${ev.nombre}`)
@@ -187,6 +190,17 @@ export function reducer(s, a) {
       if (j < 0 || j >= r.length) return s;
       [r[i], r[j]] = [r[j], r[i]]
       return conAuditoria({ ...s, reglas: r }, yo.nombre, 'Cambió prioridad de regla', `“${r[j].contiene}” a la posición ${j + 1}`)
+    }
+
+    case 'guardarPlantilla': {
+      const existe = !!s.plantillas[a.clave]
+      return conAuditoria({ ...s, plantillas: { ...s.plantillas, [a.clave]: a.plantilla } }, yo.nombre, existe ? 'Editó plantilla' : 'Creó tipo de evento',
+        `${a.plantilla.nombre} · ${a.plantilla.tareas.length} tareas`)
+    }
+    case 'borrarPlantilla': {
+      const { [a.clave]: borrada, ...resto } = s.plantillas
+      const eventos = s.eventos.map(e => e.tipo === a.clave ? { ...e, tipo: 'otro' } : e)
+      return conAuditoria({ ...s, plantillas: resto, eventos }, yo.nombre, 'Eliminó tipo de evento', borrada.nombre)
     }
 
     case 'borrarRegla': {

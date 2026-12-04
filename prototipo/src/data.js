@@ -14,30 +14,37 @@ export const QUE_HACE = {
 // Permisos por acción (en producción: RLS + roles en la base de datos)
 // Plantillas de tareas por tipo de evento (supuesto: validar con cada área).
 // Se suman a las tareas que salen de las líneas de la OP, solo para las áreas que participan.
-export const PLANTILLAS = {
+export const PLANTILLAS_INICIALES = {
   concierto: { nombre: 'Concierto', tareas: [
-    { area: 'Técnica', desc: 'Prueba de sonido según el rider técnico del artista' },
-    { area: 'BTL', desc: 'Acreditaciones y manillas de acceso' },
-    { area: 'Radio', desc: 'Enlace en vivo de la emisora desde la tarima' },
-    { area: 'Digital', desc: 'Cubrimiento en redes durante el concierto' },
-    { area: 'Comercial', desc: 'Confirmar con el cliente las menciones en tarima' },
+    { id: 'c1', area: 'Técnica', desc: 'Prueba de sonido según el rider técnico del artista' },
+    { id: 'c2', area: 'BTL', desc: 'Acreditaciones y manillas de acceso' },
+    { id: 'c3', area: 'Radio', desc: 'Enlace en vivo de la emisora desde la tarima' },
+    { id: 'c4', area: 'Digital', desc: 'Cubrimiento en redes durante el concierto' },
+    { id: 'c5', area: 'Comercial', desc: 'Confirmar con el cliente las menciones en tarima' },
   ] },
   feria: { nombre: 'Feria o festival', tareas: [
-    { area: 'BTL', desc: 'Plano de stands y logística de montaje' },
-    { area: 'Técnica', desc: 'Puntos de energía e internet por stand' },
-    { area: 'Radio', desc: 'Invitación al aire la semana del evento' },
-    { area: 'Digital', desc: 'Agenda del evento publicada en redes' },
-    { area: 'Comercial', desc: 'Ubicación de la marca de cada patrocinador' },
+    { id: 'f1', area: 'BTL', desc: 'Plano de stands y logística de montaje' },
+    { id: 'f2', area: 'Técnica', desc: 'Puntos de energía e internet por stand' },
+    { id: 'f3', area: 'Radio', desc: 'Invitación al aire la semana del evento' },
+    { id: 'f4', area: 'Digital', desc: 'Agenda del evento publicada en redes' },
+    { id: 'f5', area: 'Comercial', desc: 'Ubicación de la marca de cada patrocinador' },
   ] },
   carrera: { nombre: 'Carrera', tareas: [
-    { area: 'BTL', desc: 'Hidratación y señalización de la ruta' },
-    { area: 'Técnica', desc: 'Sonido en salida y meta, y cronometraje' },
-    { area: 'Radio', desc: 'Transmisión de la salida' },
-    { area: 'Digital', desc: 'Resultados y fotos publicados el mismo día' },
-    { area: 'Comercial', desc: 'Entrega de kits con marcas de los patrocinadores' },
+    { id: 'r1', area: 'BTL', desc: 'Hidratación y señalización de la ruta' },
+    { id: 'r2', area: 'Técnica', desc: 'Sonido en salida y meta, y cronometraje' },
+    { id: 'r3', area: 'Radio', desc: 'Transmisión de la salida' },
+    { id: 'r4', area: 'Digital', desc: 'Resultados y fotos publicados el mismo día' },
+    { id: 'r5', area: 'Comercial', desc: 'Entrega de kits con marcas de los patrocinadores' },
   ] },
 }
-export const TIPOS_EVENTO = [['concierto', 'Concierto'], ['feria', 'Feria o festival'], ['carrera', 'Carrera'], ['otro', 'Otro (sin plantilla)']]
+// Las plantillas viven en el estado (el administrador las edita); aquí se guarda la copia activa
+let plantillasActivas = PLANTILLAS_INICIALES
+export const configurarPlantillas = p => { plantillasActivas = p }
+export const plantillaDe = tipo => plantillasActivas[tipo]
+export const tiposEvento = () => [...Object.entries(plantillasActivas).map(([k, p]) => [k, p.nombre]), ['otro', 'Otro (sin plantilla)']]
+
+// Jefe de área: asigna responsables y ajusta fechas límite de su área. Los demás solo marcan sus tareas.
+export const esJefe = u => !!u && u.jefe !== false
 
 export const PERMISOS = {
   cargarOP: ['Pauta'],
@@ -53,9 +60,9 @@ export const USUARIOS_INICIALES = [
   { id: 5, nombre: 'Jefe de Técnica', email: 'tecnica@radiopolis.example', area: 'Técnica', rol: 'usuario', activo: true },
   { id: 6, nombre: 'Programador de Radio', email: 'radio@radiopolis.example', area: 'Radio', rol: 'usuario', activo: true },
   { id: 7, nombre: 'Coordinador Digital', email: 'digital@radiopolis.example', area: 'Digital', rol: 'usuario', activo: true },
-  { id: 9, nombre: 'Auxiliar de Técnica', email: 'auxtecnica@radiopolis.example', area: 'Técnica', rol: 'usuario', activo: true },
-  { id: 10, nombre: 'Community Manager', email: 'community@radiopolis.example', area: 'Digital', rol: 'usuario', activo: true },
-  { id: 8, nombre: 'Ejecutivo Comercial 2', email: 'comercial2@radiopolis.example', area: 'Comercial', rol: 'usuario', activo: false },
+  { id: 9, nombre: 'Auxiliar de Técnica', email: 'auxtecnica@radiopolis.example', area: 'Técnica', rol: 'usuario', activo: true, jefe: false },
+  { id: 10, nombre: 'Community Manager', email: 'community@radiopolis.example', area: 'Digital', rol: 'usuario', activo: true, jefe: false },
+  { id: 8, nombre: 'Ejecutivo Comercial 2', email: 'comercial2@radiopolis.example', area: 'Comercial', rol: 'usuario', activo: false, jefe: false },
 ]
 
 // Reglas línea de OP → áreas. Se evalúan en orden; gana la primera que coincide.
@@ -245,9 +252,9 @@ export function tareasDeEvento(ev) {
     })
   }
   // Tareas de la plantilla del tipo de evento, para las áreas que participan
-  const pl = PLANTILLAS[ev.tipo]
-  if (pl && ev.ops.length) pl.tareas.forEach((x, i) => {
-    if (opsDeArea(ev, x.area).length) t.push({ id: `plantilla-${i}-${x.area}`, area: x.area, op: null, plantilla: pl.nombre, desc: x.desc })
+  const pl = plantillasActivas[ev.tipo]
+  if (pl && ev.ops.length) pl.tareas.forEach(x => {
+    if (opsDeArea(ev, x.area).length) t.push({ id: `plantilla-${x.id}`, area: x.area, op: null, plantilla: pl.nombre, desc: x.desc })
   })
   return t
 }
@@ -352,6 +359,6 @@ export const iniciales = a => (a || 'AD').slice(0, 2).toUpperCase()
 
 // En el Festival (ya en montaje) casi todas las tareas de plantilla están hechas; falta la de Técnica
 Object.assign(EVENTOS_INICIALES[0].hechas, {
-  'plantilla-0-BTL': H('Productor BTL', '2027-03-09 10:00'), 'plantilla-2-Radio': H('Programador de Radio', '2027-03-08 11:00'),
-  'plantilla-3-Digital': H('Coordinador Digital', '2027-03-08 15:30'), 'plantilla-4-Comercial': H('Ejecutivo Comercial 1', '2027-03-07 09:15'),
+  'plantilla-f1': H('Productor BTL', '2027-03-09 10:00'), 'plantilla-f3': H('Programador de Radio', '2027-03-08 11:00'),
+  'plantilla-f4': H('Coordinador Digital', '2027-03-08 15:30'), 'plantilla-f5': H('Ejecutivo Comercial 1', '2027-03-07 09:15'),
 })

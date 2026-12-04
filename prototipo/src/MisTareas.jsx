@@ -1,4 +1,4 @@
-import { PLANTILLAS, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
+import { plantillaDe, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { useState } from 'react'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
@@ -43,7 +43,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                           <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                           <span className="cap">{t.desc.toLowerCase()}</span>
                         </label>
-                        <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
+                        <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />
                       </div>))}
                   </>}
                 </div>
@@ -64,7 +64,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
             return (
               <div className={`tarea plantilla ${pl.every(t => ev.hechas[t.id]) ? 'lista' : ''}`}>
                 <div className="tarea-info">
-                  <b><Icono n="tareas" s={14} /> Tareas de {PLANTILLAS[ev.tipo].nombre.toLowerCase()}</b>
+                  <b><Icono n="tareas" s={14} /> Tareas de {plantillaDe(ev.tipo).nombre.toLowerCase()}</b>
                   <span className="sub">No salen de la OP sino del tipo de evento. {libre ? '' : 'Confirma primero el recibido de tus OP.'}</span>
                   {pl.map(t => (
                     <div key={t.id} className="fila-tarea">
@@ -72,7 +72,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                         <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                         <span className="cap">{t.desc.toLowerCase()}</span><span className="tag tag-plantilla">Plantilla</span>
                       </label>
-                      <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
+                      <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />
                     </div>))}
                 </div>
               </div>)

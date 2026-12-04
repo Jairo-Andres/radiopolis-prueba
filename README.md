@@ -35,7 +35,10 @@ Al abrir la demo aparece el **ingreso simulado con Google**: eliges una de las c
 | Analista de Pauta | Pauta | Cargar OP, crear eventos, adjuntar documentos, ajustar plazos, cerrar eventos, ver valores y métricas |
 | Ejecutivo Comercial 1 | Comercial | Crear eventos, adjuntar documentos, generar el informe para el cliente, ver valores y métricas |
 | Productor BTL | BTL | Adjuntar cotizaciones. Puede ver valores, pero los tiene **ocultos por defecto** porque no los necesita para producir; los activa con "Mostrar valores en pesos" |
-| Jefe de Técnica, Auxiliar de Técnica, Programador de Radio, Coordinador Digital, Community Manager | Técnica, Radio, Digital | Confirmar recibido, marcar tareas, asignar responsables dentro de su área y subir evidencias. No ven valores ni abren PDF con valores |
+| Jefe de Técnica, Programador de Radio, Coordinador Digital | Técnica, Radio, Digital (jefes) | Confirmar recibido, marcar tareas, **asignar responsables y cambiar fechas límite** de su área, subir evidencias. No ven valores ni abren PDF con valores |
+| Auxiliar de Técnica, Community Manager | Técnica, Digital (miembros) | Confirmar recibido, marcar sus tareas y subir evidencias. **No** asignan responsables ni cambian fechas: eso lo hace el jefe |
+
+Quién es jefe de cada área se configura en **Administración → Usuarios** (casilla "Jefe de …"); la pestaña Áreas y permisos muestra el jefe de cada área. Pauta (jefe) también puede mover fechas de otras áreas, pero no asignar personas.
 
 ## El panel cambia según quién entra
 
@@ -58,7 +61,7 @@ La **campana** de arriba muestra las notificaciones del área (OP nueva, OP que 
 ### Otras funciones
 
 - **Lectura de la IA con baja confianza:** en Cargar OP, la IA marca un campo dudoso (la cantidad de promos, 48 o 40) con su confianza. No se puede publicar hasta que Pauta lo revise contra el PDF; la validación de la suma avisa si no cuadra y la corrección queda en la auditoría.
-- **Plantillas por tipo de evento:** concierto, feria o carrera suman tareas propias (por ejemplo, prueba de sonido o hidratación de la ruta) a las que salen de la OP. Se elige el tipo al crear el evento y se ven en Administración → Plantillas. Las tareas son un supuesto para validar con las áreas.
+- **Plantillas por tipo de evento:** concierto, feria o carrera suman tareas propias (por ejemplo, prueba de sonido o hidratación de la ruta) a las que salen de la OP. Se elige el tipo al crear el evento. En **Administración → Plantillas** el administrador edita las tareas de cada tipo, crea tipos nuevos (por ejemplo, "Activación en centro comercial") o los elimina; todo queda en la auditoría. Las tareas iniciales son un supuesto para validar con las áreas.
 - **Búsqueda global (Ctrl K o la lupa):** por número de OP, cliente, agencia, orden del cliente o evento. Cada área solo encuentra lo suyo.
 - **Exportar a CSV:** la auditoría (con filtro por evento) y las confirmaciones (quién recibió qué versión y cuándo) se descargan para Excel o Google Sheets, como evidencia.
 - **Modo oscuro:** botón en la barra lateral; arranca según el tema del sistema.

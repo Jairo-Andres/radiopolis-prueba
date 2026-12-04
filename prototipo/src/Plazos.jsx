@@ -1,9 +1,13 @@
-import { aTiempo, fecha, limiteDe, responsableDe, vencimiento } from './data.js'
+import { aTiempo, esJefe, fecha, limiteDe, responsableDe, vencimiento } from './data.js'
 import { useState } from 'react'
 import { Confirmar, Icono } from './ui.jsx'
 
-// Fecha límite y responsable de una tarea. Editable por su área y por Pauta.
-export function MetaTarea({ ev, t, usuarios, editable, dispatch }) {
+// Fecha límite y responsable de una tarea.
+// La fecha la cambian el jefe del área y el jefe de Pauta; el responsable, solo el jefe del área.
+export function MetaTarea({ ev, t, usuarios, yo, dispatch }) {
+  const jefe = esJefe(yo)
+  const editable = jefe && (yo.area === t.area || yo.area === 'Pauta')
+  const puedeAsignar = jefe && yo.area === t.area
   const lim = limiteDe(ev, t), v = vencimiento(ev, t), h = ev.hechas[t.id]
   const resp = responsableDe(ev, t, usuarios)
   const deArea = usuarios.filter(u => u.area === t.area && u.activo)
@@ -16,7 +20,7 @@ export function MetaTarea({ ev, t, usuarios, editable, dispatch }) {
           ? <label className={`plazo ${v || ''}`} title="Fecha límite">{v === 'vencida' ? 'Vencida' : 'Vence'}
               <input type="date" value={lim} onChange={e => e.target.value && dispatch({ type: 'plazo', eventoId: ev.id, tarea: t, limite: e.target.value })} /></label>
           : <span className={`plazo ${v || ''}`}>{v === 'vencida' ? 'Venció' : 'Vence'} {fecha(lim)}</span>}
-      {!h && (editable && deArea.length > 1
+      {!h && (puedeAsignar && deArea.length > 1
         ? <select className="resp" value={resp?.id || ''} title="Responsable" onChange={e => dispatch({ type: 'asignar', eventoId: ev.id, tarea: t, usuarioId: Number(e.target.value) })}>
             {deArea.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
         : resp && <span className="resp"><Icono n="usuario" s={11} />{resp.nombre}</span>)}

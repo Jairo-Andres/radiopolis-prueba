@@ -911,3 +911,12 @@ tr.dudosa td { background: var(--amb-bg); }
   .buscar-btn { width: 38px; justify-content: center; padding: 0; }
 }
 .motivos { display: flex; flex-direction: column; gap: 6px; }
+.plantilla { position: relative; }
+.plantilla-acciones { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.plantilla h3 { padding-right: 100px; }
+.plantilla h3 .sub { margin-left: 0; }
+.editor-tareas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.editor-tareas li { display: flex; gap: 8px; align-items: center; }
+.editor-tareas select { width: 120px; flex: none; }
+.editor-tareas input { flex: 1; min-width: 0; }
+.form .check .sub { display: block; font-weight: 400; }
