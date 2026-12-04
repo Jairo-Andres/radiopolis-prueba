@@ -68,7 +68,7 @@ export function reducer(s, a) {
         if (hechas[a.tarea.id]) delete hechas[a.tarea.id]; else hechas[a.tarea.id] = { por: yo.nombre, en: ahora() }
         return { ...e, hechas }
       })
-      return conAuditoria(n, yo.nombre, ev.hechas[a.tarea.id] ? 'Reabrió tarea' : 'Completó tarea', `${a.tarea.desc.toLowerCase()} · ${ev.nombre}`)
+      return conAuditoria(n, yo.nombre, ev.hechas[a.tarea.id] ? 'Desmarcó tarea' : 'Completó tarea', `${a.tarea.desc.toLowerCase()} · ${ev.nombre}${a.motivo ? ` · Motivo: ${a.motivo}` : ''}`)
     }
 
     case 'crearEvento': {

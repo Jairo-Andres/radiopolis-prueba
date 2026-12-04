@@ -1,9 +1,11 @@
 import { PLANTILLAS, diasHasta, estadoArea, fecha, opsDeArea, tareaDesbloqueada, tareasDeEvento } from './data.js'
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
-import { MetaTarea } from './Plazos.jsx'
+import { useState } from 'react'
+import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
 
 export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abrirEvento }) {
   const area = yo.area
+  const [reabrir, setReabrir] = useState(null)
   const visibles = eventos.filter(ev => estadoArea(ev, area).estado !== 'na').sort((a, b) => a.inicio.localeCompare(b.inicio))
   const porConfirmar = visibles.flatMap(ev => opsDeArea(ev, area).filter(op => ev.acuses[area]?.[op.numero] !== op.versiones.at(-1).v)).length
   const pendientes = visibles.flatMap(ev => tareasDeEvento(ev).filter(t => t.area === area && !ev.hechas[t.id])).length
@@ -38,7 +40,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                     {mias.map(t => (
                       <div key={t.id} className="fila-tarea">
                         <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
-                          <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                          <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={estado !== 'lista'} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                           <span className="cap">{t.desc.toLowerCase()}</span>
                         </label>
                         <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
@@ -67,7 +69,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                   {pl.map(t => (
                     <div key={t.id} className="fila-tarea">
                       <label className={`check ${ev.hechas[t.id] ? 'hecha' : ''}`}>
-                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                        <input type="checkbox" checked={!!ev.hechas[t.id]} disabled={!libre} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                         <span className="cap">{t.desc.toLowerCase()}</span><span className="tag tag-plantilla">Plantilla</span>
                       </label>
                       <MetaTarea ev={ev} t={t} usuarios={usuarios} editable dispatch={dispatch} />
@@ -77,6 +79,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
           })()}
         </div>
       ))}
+      {reabrir && <ReabrirTarea {...reabrir} dispatch={dispatch} cerrar={() => setReabrir(null)} />}
       {!visibles.length && <div className="caja vacio-doc"><Icono n="check" s={24} /><b>Tu área no participa en ningún evento próximo</b></div>}
     </>
   )

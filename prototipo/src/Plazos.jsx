@@ -1,5 +1,6 @@
 import { aTiempo, fecha, limiteDe, responsableDe, vencimiento } from './data.js'
-import { Icono } from './ui.jsx'
+import { useState } from 'react'
+import { Confirmar, Icono } from './ui.jsx'
 
 // Fecha límite y responsable de una tarea. Editable por su área y por Pauta.
 export function MetaTarea({ ev, t, usuarios, editable, dispatch }) {
@@ -27,4 +28,18 @@ export function MetaTarea({ ev, t, usuarios, editable, dispatch }) {
 export function alertasDePlazo(eventos, area, tareasDeEvento) {
   return eventos.flatMap(ev => tareasDeEvento(ev).filter(t => t.area === area).map(t => ({ ev, t, v: vencimiento(ev, t), lim: limiteDe(ev, t) })))
     .filter(x => x.v).sort((a, b) => a.lim.localeCompare(b.lim))
+}
+
+// Desmarcar una tarea hecha pide confirmación y motivo, para que quede en la auditoría
+const MOTIVOS = ['La marqué por error', 'Hay que rehacerla', 'Cambió lo que se pidió']
+export function ReabrirTarea({ ev, t, cerrar, dispatch }) {
+  const [motivo, setMotivo] = useState(MOTIVOS[0])
+  const h = ev.hechas[t.id]
+  return (
+    <Confirmar titulo="Desmarcar tarea" sub={ev.nombre} icono="cambio" tono="ambar" textoAceptar="Desmarcar" tonoAceptar="ambar"
+      aceptar={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t, motivo })} cerrar={cerrar}>
+      <p><b className="cap">{t.desc.toLowerCase()}</b><br /><span className="sub">Marcada como hecha{h?.por ? ` por ${h.por}` : ''}{h?.en ? ` el ${fecha(h.en)} ${h.en.slice(11)}` : ''}.</span></p>
+      <div className="motivos">{MOTIVOS.map(m => <label key={m} className="check"><input type="radio" name="motivo" checked={motivo === m} onChange={() => setMotivo(m)} />{m}</label>)}</div>
+      <p className="confirmar-nota ambar">La tarea vuelve a pendiente y el área deja de estar lista si era la última. Queda en la auditoría quién la desmarcó y por qué.</p>
+    </Confirmar>)
 }

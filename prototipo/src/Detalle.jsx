@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AREAS, AREAS_CON_VALORES, PERMISOS, PLANTILLAS, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
-import { MetaTarea } from './Plazos.jsx'
+import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
 import Ejecucion from './Cierre.jsx'
 
 function Adjuntar({ ev, cerrar, dispatch }) {
@@ -39,6 +39,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
   const [tab, setTab] = useState(tabInicial)
   const textoOculto = AREAS_CON_VALORES.includes(yo.area) ? 'Ocultaste los valores (actívalos en el menú lateral)' : 'Valores visibles solo para Comercial, Pauta y BTL'
   const [adjuntar, setAdjuntar] = useState(false)
+  const [reabrir, setReabrir] = useState(null)
   const [recordados, setRecordados] = useState([])
   const estados = AREAS.map(a => ({ a, e: estadoArea(ev, a) }))
   const activas = estados.filter(x => x.e.estado !== 'na')
@@ -202,7 +203,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                       <div key={t.id} className="fila-tarea">
                         {mia
                           ? <label className={`check ${hecha ? 'hecha' : ''}`}>
-                              <input type="checkbox" checked={hecha} disabled={bloqueada} onChange={() => dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
+                              <input type="checkbox" checked={hecha} disabled={bloqueada} onChange={() => ev.hechas[t.id] ? setReabrir({ ev, t }) : dispatch({ type: 'tarea', eventoId: ev.id, tarea: t })} />
                               <span className="cap">{t.desc.toLowerCase()}</span><span className={`tag ${t.op ? '' : 'tag-plantilla'}`}>{t.op || 'Plantilla'}</span>
                             </label>
                           : <div className={`check solo-lectura ${hecha ? 'hecha' : ''}`}>
@@ -250,6 +251,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
         </div>
       )}
 
+      {reabrir && <ReabrirTarea {...reabrir} dispatch={dispatch} cerrar={() => setReabrir(null)} />}
       {adjuntar && <Adjuntar ev={ev} cerrar={() => setAdjuntar(false)} dispatch={dispatch} />}
     </>
   )

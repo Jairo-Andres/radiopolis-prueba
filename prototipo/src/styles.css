@@ -910,3 +910,4 @@ tr.dudosa td { background: var(--amb-bg); }
   .buscar-txt-btn, .buscar-btn kbd { display: none; }
   .buscar-btn { width: 38px; justify-content: center; padding: 0; }
 }
+.motivos { display: flex; flex-direction: column; gap: 6px; }
