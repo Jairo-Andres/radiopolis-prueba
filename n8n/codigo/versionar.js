@@ -32,7 +32,7 @@ const porArea = {};
 op.lineas.forEach((l, i) => {
   const p = productoDe(l);
   for (const area of areasDe(l)) (porArea[area] ||= []).push({
-    linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,
+    id: `${op.numero}-v${version}-L${i}-${area}`, linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,
     entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',
   });
 });
@@ -41,20 +41,22 @@ const sinArea = op.lineas.filter(l => !areasDe(l).length).length;
 const salida = []; // un ítem por área; si no tiene jefe, sale sin correo y se avisa a Pauta
 for (const [area, tareas] of Object.entries(porArea)) {
   const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));
-  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, cambios, tareas } }); continue }
+  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas } }); continue }
   const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);
   const enlace = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +
     `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;
-  const lista = tareas.map(t => `<li><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}</li>`).join('');
+  const enlaceTarea = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;
+  const lista = tareas.map(t => `<li style="margin-bottom:8px"><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}` +
+    `<br><a href="${enlaceTarea(t)}">Reportar avance o subir evidencia</a></li>`).join('');
   salida.push({ json: {
-    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, cambios, tareas, sinArea,
+    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas, sinArea,
     asunto: version > 1 ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`,
     mensaje: `<p>Hola, ${jefe.nombre}. ${version > 1 ? `La OP <b>${op.numero}</b> cambió a la versión ${version}.` : `Llegó la OP <b>${op.numero}</b>.`} ` +
       `Evento: <b>${op.evento}</b> · Cliente: ${op.cliente}.</p>` +
       (cambios.length ? `<p><b>Qué cambió:</b></p><ul>${cambios.map(c => `<li>${c}</li>`).join('')}</ul>` : '') +
       `<p><b>Lo que le toca a ${area}:</b></p><ul>${lista}</ul>` +
       `<p><a href="${enlace}" style="background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmar recibido de la v${version}</a></p>` +
-      `<p style="color:#666;font-size:12px">Este enlace es personal: confirma a tu nombre que ${area} recibió esta versión.</p>`,
+      `<p style="color:#666;font-size:12px">El botón es personal: confirma a tu nombre que ${area} recibió esta versión. Los enlaces de cada tarea puedes reenviarlos a quien la haga. Responsable y fecha límite se ajustan en la hoja Tareas.</p>`,
   } });
 }
 return salida;

@@ -8,12 +8,12 @@
       "typeVersion": 1,
       "position": [
         -40,
-        -360
+        -420
       ],
       "parameters": {
-        "content": "## 1 · Ingesta de OP\nUn PDF nuevo en la carpeta **OP entrantes** se lee con IA, se valida y, si todo cuadra, se guarda como versión nueva, se generan las tareas por área y se avisa **al jefe de cada área**, sin valores en pesos.\n\nSi algo no cuadra (sumas o un campo dudoso), la OP queda **Por revisar** y se avisa a Pauta. La IA nunca publica sola.\n\nAntes de usar: ver `n8n/README.md` (credenciales, ID de la hoja, carpeta y variables).",
+        "content": "## 1 · Ingesta de OP\nUn PDF nuevo en la carpeta **OP entrantes** se lee con IA, se valida y, si todo cuadra, se guarda como versión nueva, se generan las tareas por área y se avisa **al jefe de cada área**, sin valores en pesos.\n\nSi algo no cuadra (sumas, evento o un campo dudoso), la OP queda **Por revisar**: lo leído va a la pestaña Borradores y se avisa a Pauta, que corrige y la marca *Aprobada* (flujo 5). La IA nunca publica sola.",
         "width": 520,
-        "height": 240
+        "height": 260
       }
     },
     {
@@ -59,7 +59,7 @@
         160
       ],
       "parameters": {
-        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2 (…/webhook/radiopolis-recibido)\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg } }));\n"
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
       }
     },
     {
@@ -111,7 +111,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Arma el pedido a la IA: el texto del PDF y un esquema fijo de salida.\n// La IA debe devolver la confianza de cada campo que no lee con claridad.\nconst texto = $input.first().json.text || '';\nconst archivo = $('PDF nuevo en OP entrantes').first().json.name || '';\n\nconst esquema = {\n  type: 'object',\n  required: ['numero', 'cliente', 'lineas', 'total_neto', 'dudas'],\n  properties: {\n    numero: { type: 'string', description: 'Número de la OP, p. ej. OP90001' },\n    cliente: { type: 'string' },\n    agencia: { type: 'string' },\n    orden_cliente: { type: 'string' },\n    ejecutivo: { type: 'string' },\n    evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },\n    observaciones: { type: 'string' },\n    total_neto: { type: 'number', description: 'SUB-TOTAL de la columna VALOR NETO (antes de impuestos). No uses el TOTAL final, que incluye impuestos.' },\n    lineas: {\n      type: 'array',\n      items: {\n        type: 'object',\n        required: ['medio', 'programa', 'formato', 'cantidad', 'valor_neto'],\n        properties: {\n          medio: { type: 'string' }, programa: { type: 'string' }, formato: { type: 'string' },\n          duracion: { type: 'number', nullable: true }, cantidad: { type: 'number' },\n          tarifa: { type: 'number' }, valor_neto: { type: 'number' },\n        },\n      },\n    },\n    dudas: {\n      type: 'array',\n      description: 'Campos que no se leen con claridad. Vacío si todo es legible.',\n      items: {\n        type: 'object', required: ['campo', 'leido', 'confianza', 'motivo'],\n        properties: { campo: { type: 'string' }, leido: { type: 'string' }, confianza: { type: 'number' }, motivo: { type: 'string' } },\n      },\n    },\n  },\n};\n\nconst cfg = $('Configuración').first().json.cfg;\nconst prompt = `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +\n  `Si un número o texto no se lee con claridad, inclúyelo en \"dudas\" con tu confianza (0 a 1).\n\nArchivo: ${archivo}\n\n${texto}`;\n// Gemini con salida JSON obligada por esquema\nconst body = {\n  contents: [{ role: 'user', parts: [{ text: prompt }] }],\n  generationConfig: { responseMimeType: 'application/json', responseSchema: esquema, temperature: 0 },\n};\nreturn [{ json: { body, archivo, url: `https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelo}:generateContent` } }];\n"
+        "jsCode": "// Arma el pedido a la IA: el texto del PDF y un esquema fijo de salida.\n// La IA debe devolver la confianza de cada campo que no lee con claridad.\nconst texto = $input.first().json.text || '';\nconst archivo = $('PDF nuevo en OP entrantes').first().json.name || '';\n\nconst esquema = {\n  type: 'object',\n  required: ['numero', 'cliente', 'lineas', 'total_neto', 'dudas'],\n  properties: {\n    numero: { type: 'string', description: 'Número de la OP, p. ej. OP90001' },\n    cliente: { type: 'string' },\n    agencia: { type: 'string' },\n    orden_cliente: { type: 'string' },\n    ejecutivo: { type: 'string' },\n    evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },\n    fecha_evento: { type: 'string', description: 'Fecha de inicio del evento en formato AAAA-MM-DD según OBSERVACIONES; vacío si no aparece' },\n    observaciones: { type: 'string' },\n    total_neto: { type: 'number', description: 'SUB-TOTAL de la columna VALOR NETO (antes de impuestos). No uses el TOTAL final, que incluye impuestos.' },\n    lineas: {\n      type: 'array',\n      items: {\n        type: 'object',\n        required: ['medio', 'programa', 'formato', 'cantidad', 'valor_neto'],\n        properties: {\n          medio: { type: 'string' }, programa: { type: 'string' }, formato: { type: 'string' },\n          duracion: { type: 'number', nullable: true }, cantidad: { type: 'number' },\n          tarifa: { type: 'number' }, valor_neto: { type: 'number' },\n        },\n      },\n    },\n    dudas: {\n      type: 'array',\n      description: 'Campos que no se leen con claridad. Vacío si todo es legible.',\n      items: {\n        type: 'object', required: ['campo', 'leido', 'confianza', 'motivo'],\n        properties: { campo: { type: 'string' }, leido: { type: 'string' }, confianza: { type: 'number' }, motivo: { type: 'string' } },\n      },\n    },\n  },\n};\n\nconst cfg = $('Configuración').first().json.cfg;\nconst prompt = `Extrae los datos de esta orden de pauta (OP) de Radiopolis. Copia los valores tal como aparecen; no calcules ni inventes. ` +\n  `Si un número o texto no se lee con claridad, inclúyelo en \"dudas\" con tu confianza (0 a 1).\n\nArchivo: ${archivo}\n\n${texto}`;\n// Gemini con salida JSON obligada por esquema\nconst body = {\n  contents: [{ role: 'user', parts: [{ text: prompt }] }],\n  generationConfig: { responseMimeType: 'application/json', responseSchema: esquema, temperature: 0 },\n};\nreturn [{ json: { body, archivo, url: `https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelo}:generateContent` } }];\n"
       }
     },
     {
@@ -195,10 +195,10 @@
       "typeVersion": 2,
       "position": [
         1540,
-        220
+        300
       ],
       "parameters": {
-        "jsCode": "// Deja la OP como \"Por revisar\" y arma el aviso a Pauta con los motivos.\nconst op = $('Validar extracción').first().json;\nconst motivos = op.problemas.map(p => `- ${p}`).join('\\n');\nreturn [{ json: {\n  numero: op.numero, version: '', cliente: op.cliente, evento: op.evento || '', archivo: op.archivo,\n  estado: 'Por revisar', motivos: op.problemas.join(' | '), fecha: new Date().toISOString(),\n  mensaje: `La OP ${op.numero || '(sin número)'} (archivo ${op.archivo}) no se publicó porque:\\n${motivos}\\n\\n` +\n    `Revísala contra el PDF, corrige la hoja OP/Lineas y cambia el estado a \"Aprobada\".`,\n} }];\n"
+        "jsCode": "// Deja la OP como \"Por revisar\" y arma el aviso a Pauta con los motivos.\nconst op = $('Validar extracción').first().json;\nconst motivos = op.problemas.map(p => `- ${p}`).join('\\n');\nreturn [{ json: {\n  numero: op.numero, version: '', cliente: op.cliente, evento: op.evento || '', archivo: op.archivo,\n  estado: 'Por revisar', motivos: op.problemas.join(' | '), fecha: new Date().toISOString(),\n  mensaje: `La OP ${op.numero || '(sin número)'} (archivo ${op.archivo}) no se publicó porque:\\n${motivos}\\n\\n` +\n    `Qué hacer:\\n1) Abre la pestaña Borradores y corrige las filas del archivo ${op.archivo} comparándolas con el PDF (número de OP, evento, fecha del evento y líneas).\\n` +\n    `2) En la pestaña OP cambia el estado de esa fila de \"Por revisar\" a \"Aprobada\".\\n` +\n    `En menos de 5 minutos se publica: se crean las tareas y se avisa a los jefes de área.`,\n} }];\n"
       }
     },
     {
@@ -208,7 +208,7 @@
       "typeVersion": 4.5,
       "position": [
         1760,
-        220
+        300
       ],
       "parameters": {
         "operation": "append",
@@ -246,11 +246,11 @@
       "typeVersion": 2.1,
       "position": [
         1980,
-        220
+        300
       ],
       "parameters": {
         "sendTo": "={{ $('Configuración').first().json.cfg.correoPauta }}",
-        "subject": "=Revisar {{ $('Validar extracción').first().json.numero }} antes de publicar",
+        "subject": "=Revisar {{ $('Validar extracción').first().json.numero || $('Validar extracción').first().json.archivo }} antes de publicar",
         "emailType": "text",
         "message": "={{ $('Fila Por revisar').first().json.mensaje }}",
         "options": {
@@ -261,6 +261,57 @@
         "gmailOAuth2": {
           "id": "",
           "name": "Gmail Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "r4",
+      "name": "Filas de borrador",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Guarda lo que leyó la IA en la pestaña Borradores para que Pauta lo corrija antes de aprobar.\nconst op = $('Validar extracción').first().json;\nconst lineas = op.lineas || [];\nconst base = { archivo: op.archivo, op: op.numero || '', evento: op.evento || '', cliente: op.cliente || '', fecha_evento: op.fecha_evento || '' };\nif (!lineas.length) return [{ json: { ...base, linea: 0, medio: '', programa: '', formato: '', duracion: '', cantidad: '', tarifa: '', valor_neto: '' } }];\nreturn lineas.map((l, i) => ({ json: { ...base, linea: i, medio: l.medio, programa: l.programa, formato: l.formato,\n  duracion: l.duracion ?? '', cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto } }));\n"
+      }
+    },
+    {
+      "id": "r5",
+      "name": "Guardar borrador",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Borradores"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
         }
       }
     },
@@ -402,7 +453,7 @@
         -120
       ],
       "parameters": {
-        "jsCode": "// Filas para la hoja Lineas (una por línea de la OP, con su versión). Los valores en pesos\n// van aquí porque esta hoja solo la ven Comercial, Pauta y BTL (archivo aparte en producción).\nconst op = $('Validar extracción').first().json;\n// La versión se calcula con las líneas ya guardadas de esta OP (se leen antes de escribir)\nconst previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);\nconst v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;\n// Si el PDF es idéntico a la última versión (mismo archivo subido dos veces), no se crea versión ni se avisa.\nconst firma = ls => ls.map(l => [l.medio, l.programa, l.formato, l.duracion ?? '', Number(l.cantidad), Number(l.valor_neto)].join('|')).sort().join('\n');\nconst ultima = previas.filter(r => Number(r.version) === v - 1);\nif (ultima.length && firma(ultima) === firma(op.lineas)) return [];\nconst ahora = new Date().toISOString();\nreturn op.lineas.map((l, i) => ({ json: {\n  op: op.numero, version: v, linea: i, evento: op.evento, cliente: op.cliente,\n  medio: l.medio, programa: l.programa, formato: l.formato, duracion: l.duracion ?? '',\n  cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto,\n  detalle_cliente: '', registrada: ahora,\n} }));\n"
+        "jsCode": "// Filas para la hoja Lineas (una por línea de la OP, con su versión). Los valores en pesos\n// van aquí porque esta hoja solo la ven Comercial, Pauta y BTL (archivo aparte en producción).\nconst op = $('Validar extracción').first().json;\n// La versión se calcula con las líneas ya guardadas de esta OP (se leen antes de escribir)\nconst previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);\nconst v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;\n// Si el PDF es idéntico a la última versión (mismo archivo subido dos veces), no se crea versión ni se avisa.\nconst firma = ls => ls.map(l => [l.medio, l.programa, l.formato, l.duracion ?? '', Number(l.cantidad), Number(l.valor_neto)].join('|')).sort().join('\\n');\nconst ultima = previas.filter(r => Number(r.version) === v - 1);\nif (ultima.length && firma(ultima) === firma(op.lineas)) return [];\nconst ahora = new Date().toISOString();\nreturn op.lineas.map((l, i) => ({ json: {\n  op: op.numero, version: v, linea: i, evento: op.evento, cliente: op.cliente,\n  medio: l.medio, programa: l.programa, formato: l.formato, duracion: l.duracion ?? '',\n  cantidad: l.cantidad, tarifa: l.tarifa ?? '', valor_neto: l.valor_neto,\n  detalle_cliente: '', registrada: ahora,\n} }));\n"
       }
     },
     {
@@ -453,7 +504,7 @@
         -120
       ],
       "parameters": {
-        "jsCode": "// Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.\n// Devuelve un ítem por área con el correo para su jefe (sin valores en pesos).\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);\nconst reglas = filas('Leer reglas');      // campo | contiene | areas (\"BTL, Técnica\") — en orden\nconst catalogo = filas('Leer catálogo');  // contiene | nombre | entrega | prueba\nconst usuarios = filas('Leer usuarios');  // nombre | correo | area | jefe (SI/NO) | activo (SI/NO)\n\nconst version = anteriores.length ? Math.max(...anteriores.map(r => Number(r.version))) + 1 : 1;\nconst previas = anteriores.filter(r => Number(r.version) === version - 1);\nconst clave = l => `${l.medio}|${l.programa}|${l.formato}`;\nconst cambios = [];\nfor (const l of op.lineas) {\n  const p = previas.find(x => clave(x) === clave(l));\n  if (!p) { if (version > 1) cambios.push(`Nueva: ${l.formato} · ${l.medio} × ${l.cantidad}`); }\n  else if (Number(p.cantidad) !== Number(l.cantidad)) cambios.push(`${l.formato} · ${l.medio}: ${p.cantidad} → ${l.cantidad}`);\n}\nfor (const p of previas) if (!op.lineas.some(l => clave(l) === clave(p))) cambios.push(`Eliminada: ${p.formato} · ${p.medio}`);\n\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst areasDe = l => {\n  const r = reglas.find(x => String(l[x.campo] || '').toUpperCase().includes(String(x.contiene).toUpperCase()));\n  return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];\n};\nconst productoDe = l => catalogo.find(p => l.formato.toUpperCase().includes(String(p.contiene).toUpperCase()));\nconst firmar = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);\n\nconst porArea = {};\nop.lineas.forEach((l, i) => {\n  const p = productoDe(l);\n  for (const area of areasDe(l)) (porArea[area] ||= []).push({\n    linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,\n    entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',\n  });\n});\n\nconst sinArea = op.lineas.filter(l => !areasDe(l).length).length;\nconst salida = []; // un ítem por área; si no tiene jefe, sale sin correo y se avisa a Pauta\nfor (const [area, tareas] of Object.entries(porArea)) {\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, cambios, tareas } }); continue }\n  const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);\n  const enlace = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +\n    `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;\n  const lista = tareas.map(t => `<li><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}</li>`).join('');\n  salida.push({ json: {\n    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, cambios, tareas, sinArea,\n    asunto: version > 1 ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`,\n    mensaje: `<p>Hola, ${jefe.nombre}. ${version > 1 ? `La OP <b>${op.numero}</b> cambió a la versión ${version}.` : `Llegó la OP <b>${op.numero}</b>.`} ` +\n      `Evento: <b>${op.evento}</b> · Cliente: ${op.cliente}.</p>` +\n      (cambios.length ? `<p><b>Qué cambió:</b></p><ul>${cambios.map(c => `<li>${c}</li>`).join('')}</ul>` : '') +\n      `<p><b>Lo que le toca a ${area}:</b></p><ul>${lista}</ul>` +\n      `<p><a href=\"${enlace}\" style=\"background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none\">Confirmar recibido de la v${version}</a></p>` +\n      `<p style=\"color:#666;font-size:12px\">Este enlace es personal: confirma a tu nombre que ${area} recibió esta versión.</p>`,\n  } });\n}\nreturn salida;\n"
+        "jsCode": "// Calcula la versión, lo que cambió frente a la anterior y las tareas de cada área.\n// Devuelve un ítem por área con el correo para su jefe (sin valores en pesos).\nconst crypto = require('crypto');\nconst cfg = $('Configuración').first().json.cfg;\nconst op = $('Validar extracción').first().json;\nconst filas = n => $(n).all().map(i => i.json).filter(r => Object.keys(r).length);\nconst anteriores = filas('Leer líneas anteriores').filter(r => r.op === op.numero);\nconst reglas = filas('Leer reglas');      // campo | contiene | areas (\"BTL, Técnica\") — en orden\nconst catalogo = filas('Leer catálogo');  // contiene | nombre | entrega | prueba\nconst usuarios = filas('Leer usuarios');  // nombre | correo | area | jefe (SI/NO) | activo (SI/NO)\n\nconst version = anteriores.length ? Math.max(...anteriores.map(r => Number(r.version))) + 1 : 1;\nconst previas = anteriores.filter(r => Number(r.version) === version - 1);\nconst clave = l => `${l.medio}|${l.programa}|${l.formato}`;\nconst cambios = [];\nfor (const l of op.lineas) {\n  const p = previas.find(x => clave(x) === clave(l));\n  if (!p) { if (version > 1) cambios.push(`Nueva: ${l.formato} · ${l.medio} × ${l.cantidad}`); }\n  else if (Number(p.cantidad) !== Number(l.cantidad)) cambios.push(`${l.formato} · ${l.medio}: ${p.cantidad} → ${l.cantidad}`);\n}\nfor (const p of previas) if (!op.lineas.some(l => clave(l) === clave(p))) cambios.push(`Eliminada: ${p.formato} · ${p.medio}`);\n\nconst si = v => String(v).trim().toUpperCase() === 'SI';\nconst areasDe = l => {\n  const r = reglas.find(x => String(l[x.campo] || '').toUpperCase().includes(String(x.contiene).toUpperCase()));\n  return r ? String(r.areas).split(',').map(a => a.trim()).filter(Boolean) : [];\n};\nconst productoDe = l => catalogo.find(p => l.formato.toUpperCase().includes(String(p.contiene).toUpperCase()));\nconst firmar = txt => crypto.createHmac('sha256', cfg.secreto).update(txt).digest('hex').slice(0, 32);\n\nconst porArea = {};\nop.lineas.forEach((l, i) => {\n  const p = productoDe(l);\n  for (const area of areasDe(l)) (porArea[area] ||= []).push({\n    id: `${op.numero}-v${version}-L${i}-${area}`, linea: i, tarea: `${l.formato} · ${l.medio} · ${l.programa} × ${l.cantidad}${l.duracion ? ` (${l.duracion} s)` : ''}`,\n    entrega: p?.entrega || 'Sin producto en el catálogo', prueba: p?.prueba || '',\n  });\n});\n\nconst sinArea = op.lineas.filter(l => !areasDe(l).length).length;\nconst salida = []; // un ítem por área; si no tiene jefe, sale sin correo y se avisa a Pauta\nfor (const [area, tareas] of Object.entries(porArea)) {\n  const jefe = usuarios.find(u => u.area === area && si(u.jefe) && si(u.activo));\n  if (!jefe) { salida.push({ json: { area, correo: '', numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas } }); continue }\n  const firma = firmar(`${op.numero}|${version}|${area}|${jefe.correo}`);\n  const enlace = `${cfg.urlRecibido}?op=${encodeURIComponent(op.numero)}&v=${version}` +\n    `&area=${encodeURIComponent(area)}&correo=${encodeURIComponent(jefe.correo)}&t=${firma}`;\n  const enlaceTarea = t => `${cfg.urlTarea}?id=${encodeURIComponent(t.id)}&t=${firmar(`tarea|${t.id}`)}`;\n  const lista = tareas.map(t => `<li style=\"margin-bottom:8px\"><b>${t.tarea}</b><br>Qué se entrega: ${t.entrega}${t.prueba ? `<br>Prueba al cierre: ${t.prueba}` : ''}` +\n    `<br><a href=\"${enlaceTarea(t)}\">Reportar avance o subir evidencia</a></li>`).join('');\n  salida.push({ json: {\n    area, correo: jefe.correo, numero: op.numero, version, evento: op.evento, fecha_evento: op.fecha_evento || '', cambios, tareas, sinArea,\n    asunto: version > 1 ? `Cambió ${op.numero} (v${version}) · ${op.evento}` : `Nueva OP ${op.numero} · ${op.evento}`,\n    mensaje: `<p>Hola, ${jefe.nombre}. ${version > 1 ? `La OP <b>${op.numero}</b> cambió a la versión ${version}.` : `Llegó la OP <b>${op.numero}</b>.`} ` +\n      `Evento: <b>${op.evento}</b> · Cliente: ${op.cliente}.</p>` +\n      (cambios.length ? `<p><b>Qué cambió:</b></p><ul>${cambios.map(c => `<li>${c}</li>`).join('')}</ul>` : '') +\n      `<p><b>Lo que le toca a ${area}:</b></p><ul>${lista}</ul>` +\n      `<p><a href=\"${enlace}\" style=\"background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none\">Confirmar recibido de la v${version}</a></p>` +\n      `<p style=\"color:#666;font-size:12px\">El botón es personal: confirma a tu nombre que ${area} recibió esta versión. Los enlaces de cada tarea puedes reenviarlos a quien la haga. Responsable y fecha límite se ajustan en la hoja Tareas.</p>`,\n  } });\n}\nreturn salida;\n"
       }
     },
     {
@@ -463,10 +514,10 @@
       "typeVersion": 2,
       "position": [
         3080,
-        -260
+        -280
       ],
       "parameters": {
-        "jsCode": "// Filas para la hoja Tareas: una por tarea y área. Responsable y fecha límite los fija el jefe en la hoja.\nconst ahora = new Date().toISOString();\nreturn $input.all().flatMap(({ json: a }) => a.tareas.map(t => ({ json: {\n  evento: a.evento, op: a.numero, version: a.version, linea: t.linea, area: a.area,\n  tarea: t.tarea, entrega: t.entrega, prueba: t.prueba,\n  responsable: '', fecha_limite: '', estado: 'Pendiente', creada: ahora,\n} })));\n"
+        "jsCode": "// Filas para la hoja Tareas: una por tarea y área. La fecha límite por defecto es el día anterior al evento;\n// el jefe puede cambiarla, y asignar responsable, en la hoja.\nconst ahora = new Date().toISOString();\nconst diaAntes = f => { if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(f || '')) return ''; const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) };\nreturn $input.all().flatMap(({ json: a }) => a.tareas.map(t => ({ json: {\n  id: t.id, evento: a.evento, op: a.numero, version: a.version, linea: t.linea, area: a.area,\n  tarea: t.tarea, entrega: t.entrega, prueba: t.prueba,\n  responsable: '', fecha_limite: diaAntes(a.fecha_evento), estado: 'Pendiente', creada: ahora,\n  evidencia: '', nota: '', actualizada: '',\n} })));\n"
       }
     },
     {
@@ -476,7 +527,7 @@
       "typeVersion": 4.5,
       "position": [
         3300,
-        -260
+        -280
       ],
       "parameters": {
         "operation": "append",
@@ -509,55 +560,17 @@
     },
     {
       "id": "o3",
-      "name": "Fila OP publicada",
+      "name": "Estado de la OP",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         3520,
-        -260
+        -280
       ],
       "parameters": {
         "jsCode": "// Deja la OP publicada en la hoja OP (una fila por versión), para que el tablero sepa qué está vigente.\nconst op = $('Validar extracción').first().json;\nconst v = $('Versionar y asignar').first().json;\nreturn [{ json: {\n  numero: op.numero, version: v.version, cliente: op.cliente, evento: op.evento || '', archivo: op.archivo,\n  estado: 'Publicada', motivos: '', fecha: new Date().toISOString(),\n} }];\n"
       },
       "executeOnce": true
-    },
-    {
-      "id": "g3",
-      "name": "Guardar OP publicada",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [
-        3740,
-        -260
-      ],
-      "parameters": {
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "OP"
-        },
-        "columns": {
-          "mappingMode": "autoMapInputData",
-          "value": {},
-          "matchingColumns": [],
-          "schema": []
-        },
-        "options": {
-          "handlingExtraData": "ignoreIt"
-        }
-      },
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "",
-          "name": "Google Sheets Radiopolis"
-        }
-      }
     },
     {
       "id": "i3",
@@ -599,7 +612,7 @@
       "typeVersion": 2.1,
       "position": [
         3300,
-        -20
+        -60
       ],
       "parameters": {
         "sendTo": "={{ $json.correo }}",
@@ -624,7 +637,7 @@
       "typeVersion": 2.1,
       "position": [
         3300,
-        160
+        120
       ],
       "parameters": {
         "sendTo": "={{ $('Configuración').first().json.cfg.correoPauta }}",
@@ -639,6 +652,44 @@
         "gmailOAuth2": {
           "id": "",
           "name": "Gmail Radiopolis"
+        }
+      }
+    },
+    {
+      "id": "g3",
+      "name": "Guardar OP publicada",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3740,
+        -280
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_ID_DE_LA_HOJA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OP"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Radiopolis"
         }
       }
     }
@@ -761,6 +812,28 @@
         ]
       ]
     },
+    "Avisar a Pauta": {
+      "main": [
+        [
+          {
+            "node": "Filas de borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filas de borrador": {
+      "main": [
+        [
+          {
+            "node": "Guardar borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Leer líneas anteriores": {
       "main": [
         [
@@ -858,18 +931,7 @@
       "main": [
         [
           {
-            "node": "Fila OP publicada",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fila OP publicada": {
-      "main": [
-        [
-          {
-            "node": "Guardar OP publicada",
+            "node": "Estado de la OP",
             "type": "main",
             "index": 0
           }
@@ -893,11 +955,23 @@
           }
         ]
       ]
+    },
+    "Estado de la OP": {
+      "main": [
+        [
+          {
+            "node": "Guardar OP publicada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "timezone": "America/Bogota"
   },
   "pinData": {}
 }

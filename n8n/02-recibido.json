@@ -43,7 +43,7 @@
         160
       ],
       "parameters": {
-        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2 (…/webhook/radiopolis-recibido)\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg } }));\n"
+        "jsCode": "// Configuración del flujo (n8n Cloud no permite variables de entorno en los nodos).\n// Pasa el ítem del disparador tal cual y le agrega \"cfg\". Quien edite el workflow ve estos valores.\nconst cfg = {\n  secreto: 'REEMPLAZAR_SECRETO',            // firma de los enlaces de recibido y de tareas: texto largo aleatorio\n  urlRecibido: 'REEMPLAZAR_URL_WEBHOOK',     // URL de producción del flujo 2\n  urlTarea: 'REEMPLAZAR_URL_TAREA',          // URL de producción del flujo 3\n  correoPauta: 'REEMPLAZAR_CORREO_PAUTA',    // avisos de OP por revisar y áreas sin jefe\n  modelo: 'gemini-3.5-flash-lite',                // modelo de Gemini\n};\nreturn $input.all().map(i => ({ json: { ...i.json, cfg }, binary: i.binary }));\n"
       }
     },
     {

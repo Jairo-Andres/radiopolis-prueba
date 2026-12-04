@@ -13,6 +13,7 @@ const esquema = {
     orden_cliente: { type: 'string' },
     ejecutivo: { type: 'string' },
     evento: { type: 'string', description: 'Nombre del evento según PRODUCTO u OBSERVACIONES; vacío si no aparece' },
+    fecha_evento: { type: 'string', description: 'Fecha de inicio del evento en formato AAAA-MM-DD según OBSERVACIONES; vacío si no aparece' },
     observaciones: { type: 'string' },
     total_neto: { type: 'number', description: 'SUB-TOTAL de la columna VALOR NETO (antes de impuestos). No uses el TOTAL final, que incluye impuestos.' },
     lineas: {

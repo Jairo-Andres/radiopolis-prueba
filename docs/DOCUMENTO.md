@@ -101,7 +101,7 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 - **LLM con salida estructurada** (Google Gemini `gemini-3.5-flash-lite`, por ser parte del ecosistema Google y tener capa gratuita) desde un nodo HTTP de n8n: convierte el PDF en JSON con esquema fijo y devuelve la confianza por campo. Tolera cambios de formato mejor que un parser por posiciones.
 - **Google Sheets**: los datos y la configuración, visibles y editables por personas no técnicas. Suficiente para decenas de eventos al mes (S4).
 - **Gmail o Google Chat**: avisos a cada área por el canal que ya usa.
-- **Google Forms**: subir evidencia y dejar notas desde el celular, con la cuenta corporativa (identifica a quien responde).
+- **Formulario web servido por n8n** (enlace *Reportar avance* en cada tarea): nota y evidencia desde el celular, sin cuentas nuevas. Se eligió sobre Google Forms porque cada enlace va firmado para una sola tarea y muestra qué entregar y qué prueba dejar.
 
 ### 2.1 Qué se lleva del prototipo y cómo
 
@@ -113,10 +113,10 @@ Criterio: primero trazabilidad y un lugar único (problema organizacional), desp
 | Plantillas por tipo de evento | Hoja `Plantillas` (tipo, área, tarea). |
 | Catálogo de productos y ficha por línea | Hoja `Catalogo` (formato → qué se entrega, prueba al cierre) y columna *Detalle del cliente* en `Lineas`, que llenan Comercial o Pauta. |
 | Confirmar recibido (solo el jefe) | El aviso a cada área trae un botón *Recibido* (webhook de n8n). n8n valida en la hoja `Usuarios` que quien confirma sea el jefe de esa área y guarda usuario, versión y fecha en `Acuses`. |
-| Marcar tareas, evidencias y notas | Formulario por tarea (enlace en el aviso): marcar hecha, subir la evidencia a la carpeta del evento y dejar una nota (lo que se hizo, cambio solicitado o aclaración). n8n verifica que quien responde sea el asignado o el jefe. |
-| Documentos faltantes | Revisión diaria: si un evento con líneas de BTL no tiene cotización, o falta la orden del cliente, se avisa a BTL o a Comercial. |
-| Recordatorios y plazos | Revisión diaria: tareas que vencen hoy o vencidas y áreas sin confirmar a 3 días del evento → recordatorio al jefe del área y resumen para Pauta. |
-| Panel por área | Hoja `Tablero` con fórmulas y formato condicional (estado de cada área por evento), sin valores en pesos. |
+| Marcar tareas, evidencias y notas | Enlace *Reportar avance* por tarea (firmado; el jefe lo reenvía a quien la hace): nota tipificada (lo que se hizo, cambio solicitado o aclaración), evidencia a la carpeta `Evidencias` y marcar hecha. Sin evidencia no se puede marcar hecha. Queda en `Tareas` y en el historial `Notas`. |
+| Documentos faltantes | No incluido en esta versión: la cotización BTL y la orden del cliente no entran todavía al flujo (ver límites). |
+| Recordatorios y plazos | Revisión diaria 7:00 a. m.: tareas vencidas o que vencen en 2 días y OP sin confirmar → correo al jefe de cada área con los enlaces para resolverlo, y resumen para Pauta. La fecha límite por defecto es el día anterior al evento (la IA lee la fecha del evento); el jefe la ajusta en la hoja. |
+| Panel por área | Pestaña `Tablero`: por área, tareas, hechas, pendientes, vencidas y OP sin confirmar de la versión vigente, con semáforo (Atención / En curso / Lista), y las OP que esperan a Pauta. Solo fórmulas, sin pesos. |
 | Valores en pesos ocultos | Los valores van en un archivo aparte, compartido solo con Comercial, Pauta y BTL. Los avisos a Técnica, Radio y Digital no incluyen pesos ni el PDF original. |
 
 ### 2.2 Flujos de n8n
@@ -126,8 +126,8 @@ flowchart LR
   A[PDF en Drive<br/>'OP entrantes'] --> B[Extraer texto]
   B --> C[LLM → JSON + confianza]
   C --> D{Sumas ok y<br/>confianza alta?}
-  D -- no --> R[Estado 'Por revisar'<br/>aviso a Pauta]
-  R --> P[Pauta corrige en Sheets<br/>y aprueba]
+  D -- no --> R[Estado 'Por revisar'<br/>borrador + aviso a Pauta]
+  R --> P[Pauta corrige 'Borradores'<br/>y marca 'Aprobada' · flujo 5]
   D -- sí --> E{¿OP ya existe?}
   P --> E
   E -- no --> F[Crear evento, OP y líneas]
@@ -143,14 +143,15 @@ flowchart LR
 |---|---|---|
 | 1. Ingesta de OP | Archivo nuevo en "OP entrantes" | Extracción, validación, versión, tareas y avisos (diagrama). |
 | 2. Recibido | Webhook del botón | Valida el jefe del área y registra el acuse. |
-| 3. Tareas y evidencias | Envío del formulario | Marca la tarea, guarda la evidencia y la nota, y avisa al área si la nota es de otra. |
-| 4. Revisión diaria | Cron 7:00 a. m. | Plazos vencidos, áreas sin confirmar y documentos faltantes → recordatorios. |
+| 3. Tareas y evidencias | Enlace *Reportar avance* | Formulario de la tarea; guarda nota y evidencia (obligatoria para marcar hecha) en Drive, `Tareas` y `Notas`. |
+| 4. Revisión diaria | 7:00 a. m. | Vencidas, por vencer y OP sin confirmar → correo a cada jefe; resumen a Pauta. |
+| 5. Publicar OP aprobada | Cada 5 minutos | Toma la OP que Pauta pasó a *Aprobada*, la arma desde `Borradores` y la publica igual que el flujo 1. |
 
-Los flujos 1 y 2 están en `n8n/` listos para importar (ver `n8n/README.md`); los 3 y 4 quedan descritos.
+Los cinco flujos están en `n8n/` listos para importar (ver `n8n/README.md`).
 
-**Probado en n8n Cloud con Drive, Sheets y Gmail reales (datos ficticios):** al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
+**Probado en n8n Cloud con Drive, Sheets, Gmail y Gemini reales (datos ficticios):** el ciclo completo funcionó sin intervención: subir el PDF a Drive generó las tareas con fecha límite, los correos y la fila en `OP`; el tablero mostró el estado por área; el enlace de una tarea mostró el formulario, rechazó marcarla hecha sin evidencia y, con la foto, la subió a Drive y actualizó `Tareas` y `Notas`. Detalle de la primera prueba: al subir `OP90001-v1.pdf` el flujo 1 descargó y extrajo el texto, generó 11 tareas en 5 áreas con su entrega y prueba del catálogo, y envió un correo a cada jefe sin valores en pesos. El enlace del correo registró el acuse a nombre del jefe; un enlace alterado se rechazó. Con Gemini real, la IA leyó bien las líneas; en el primer intento tomó el total con impuestos y la validación de sumas dejó la OP *Por revisar* y avisó a Pauta, que es justo el seguro previsto. Se precisó la instrucción y la siguiente lectura cuadró.
 
-**Hojas de Google Sheets:** `Eventos`, `OP`, `Versiones`, `Lineas` (con detalle del cliente), `Tareas` (área, responsable, fecha límite, estado), `Acuses`, `Evidencias`, `Notas`, `Usuarios` (área y si es jefe), `Reglas`, `Plantillas`, `Catalogo`, `Tablero`. Archivo aparte `Valores` con los pesos.
+**Hojas de Google Sheets (implementadas):** `Tablero`, `OP` (una fila por versión, con estado), `Lineas` (con pesos y detalle del cliente), `Tareas` (id, área, responsable, fecha límite, estado, evidencia, última nota), `Acuses`, `Notas` (historial), `Borradores` (lo leído por la IA cuando algo no cuadra), `Usuarios` (área y si es jefe), `Reglas`, `Catalogo`. En producción, `Lineas` va en un archivo aparte compartido solo con Comercial, Pauta y BTL. `Plantillas` por tipo de evento quedan para la semana 2.
 
 ### 2.3 Plan de 2 semanas
 
@@ -164,7 +165,9 @@ Los flujos 1 y 2 están en `n8n/` listos para importar (ver `n8n/README.md`); lo
 - Permisos por archivo, no por fila: ocultar pesos obliga a duplicar datos.
 - Sin interfaz propia: el tablero es una hoja filtrada y las acciones van por formularios y enlaces.
 - Auditoría débil: quien tenga edición puede alterar el historial (se mitiga con el historial de versiones de Sheets y hojas protegidas).
-- La lógica queda repartida en nodos de n8n: difícil de probar y versionar a medida que crece.
+- La lógica queda repartida en nodos de n8n: difícil de probar y versionar a medida que crece (aquí se mitiga con el código de los nodos en archivos `.js` y un generador).
+- Un enlace de tarea reenviado lo puede usar otra persona: queda el nombre que escribe, no una identidad verificada.
+- La cotización BTL y la orden del cliente no entran al flujo, así que no se vigilan documentos faltantes.
 
 Sirve para **validar el proceso** (qué tareas genera cada línea, qué confirma cada área, qué pruebas se exigen) antes de invertir en la aplicación de la sección 3, que es lo que muestra el prototipo. Las hojas `Reglas`, `Plantillas` y `Catalogo` se migran tal cual a sus tablas.
 

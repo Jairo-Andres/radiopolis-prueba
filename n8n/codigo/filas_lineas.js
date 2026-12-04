@@ -5,8 +5,7 @@ const op = $('Validar extracción').first().json;
 const previas = $('Leer líneas anteriores').all().map(i => i.json).filter(r => r.op === op.numero);
 const v = previas.length ? Math.max(...previas.map(r => Number(r.version))) + 1 : 1;
 // Si el PDF es idéntico a la última versión (mismo archivo subido dos veces), no se crea versión ni se avisa.
-const firma = ls => ls.map(l => [l.medio, l.programa, l.formato, l.duracion ?? '', Number(l.cantidad), Number(l.valor_neto)].join('|')).sort().join('
-');
+const firma = ls => ls.map(l => [l.medio, l.programa, l.formato, l.duracion ?? '', Number(l.cantidad), Number(l.valor_neto)].join('|')).sort().join('\n');
 const ultima = previas.filter(r => Number(r.version) === v - 1);
 if (ultima.length && firma(ultima) === firma(op.lineas)) return [];
 const ahora = new Date().toISOString();
