@@ -64,6 +64,13 @@ export function reducer(s, a) {
       return conAuditoria(n, yo.nombre, 'Confirmó recibido', `${a.op} v${a.v} · ${ev.nombre}`)
     }
 
+    case 'notaTarea': {
+      const x = { id: `n${Date.now()}`, texto: a.texto, por: yo.nombre, area: yo.area || 'Administración', en: ahora() }
+      const n = editarEvento(s, a.eventoId, e => ({ ...e, notasTarea: { ...e.notasTarea, [a.tarea.id]: [...(e.notasTarea?.[a.tarea.id] || []), x] } }))
+      const n2 = a.tarea.area !== yo.area ? notificar(n, [a.tarea.area], ev.id, `${yo.nombre} dejó una aclaración en “${a.tarea.desc.toLowerCase()}” (${ev.nombre}).`, 'info') : n
+      return conAuditoria(n2, yo.nombre, 'Aclaración en tarea', `${a.tarea.desc.toLowerCase()} · ${ev.nombre}: ${a.texto}`)
+    }
+
     case 'ficha': {
       if (!(yo.rol === 'admin' || PUEDEN_FICHA.includes(yo.area))) return s
       const n = editarEvento(s, a.eventoId, e => ({ ...e, fichas: { ...e.fichas, [a.key]: { texto: a.texto, por: yo.nombre, en: ahora() } } }))

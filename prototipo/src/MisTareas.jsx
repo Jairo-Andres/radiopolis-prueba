@@ -2,7 +2,7 @@ import { puedeMarcar, esJefe, plantillaDe, diasHasta, estadoArea, fecha, opsDeAr
 import { CambiosVersion, Cuenta, Estado, Icono } from './ui.jsx'
 import { useState } from 'react'
 import { MetaTarea, ReabrirTarea } from './Plazos.jsx'
-import { FichaLinea } from './Ficha.jsx'
+import { ExtrasTarea } from './Ficha.jsx'
 
 export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abrirEvento }) {
   const area = yo.area
@@ -46,7 +46,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                           <span className="cap">{t.desc.toLowerCase()}</span>
                         </label>
                         <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />
-                        {t.linea && <FichaLinea compacta ev={ev} k={t.linea} l={t.l} yo={yo} dispatch={dispatch} />}
+                        <ExtrasTarea ev={ev} t={t} yo={yo} usuarios={usuarios} dispatch={dispatch} />
                       </div>))}
                   </>}
                 </div>
@@ -76,6 +76,7 @@ export default function MisTareas({ yo, eventos, usuarios, dispatch, verDoc, abr
                         <span className="cap">{t.desc.toLowerCase()}</span><span className="tag tag-plantilla">Plantilla</span>
                       </label>
                       <MetaTarea ev={ev} t={t} usuarios={usuarios} yo={yo} dispatch={dispatch} />
+                      <ExtrasTarea ev={ev} t={t} yo={yo} usuarios={usuarios} dispatch={dispatch} />
                     </div>))}
                 </div>
               </div>)

@@ -935,8 +935,24 @@ tr.dudosa td { background: var(--amb-bg); }
 .ficha-editar textarea { width: 100%; box-sizing: border-box; }
 .ficha-editar .acciones { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .fila-tarea { flex-wrap: wrap; }
-.ficha.compacta { flex-basis: 100%; padding: 4px 10px; font-size: 12px; background: transparent; border-style: dashed; }
-.ficha.compacta summary { cursor: pointer; display: flex; align-items: center; gap: 5px; color: var(--tx2); }
-.ficha.compacta[open] .ficha-cuerpo { margin-top: 6px; }
 .prueba-esperada { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 @media (max-width: 640px) { .ficha-cuerpo { grid-template-columns: 1fr; } }
+
+/* Extras de cada tarea: entrega, evidencias y aclaraciones */
+.extras-tarea { flex-basis: 100%; margin: -2px 0 6px 34px; font-size: 12px; }
+.extras-resumen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: none; border: 0; padding: 2px 0; cursor: pointer; color: var(--tx2); font: inherit; font-size: 12px; text-align: left; }
+.extras-resumen:hover .extras-entrega { color: var(--pri); }
+.extras-entrega b { font-weight: 600; }
+.chip-mini { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); }
+.chip-mini.ok { color: var(--ok); border-color: currentColor; }
+.chip-mini.info { color: var(--pri); border-color: currentColor; }
+.extras-panel { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); display: grid; gap: 12px; }
+.extras-titulo { display: block; font-weight: 600; margin-bottom: 4px; }
+.extras-evid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip-evid { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font: inherit; font-size: 12px; color: inherit; }
+.extras-notas { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.extras-notas li { border-left: 3px solid var(--pri); padding: 2px 8px; }
+.extras-notas p { margin: 0; }
+.extras-nueva { display: flex; gap: 6px; }
+.extras-nueva input { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: var(--bg); color: inherit; }
+@media (max-width: 640px) { .extras-tarea { margin-left: 0; } }

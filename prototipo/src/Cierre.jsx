@@ -21,7 +21,7 @@ export function VerEvidencia({ x, cerrar }) {
   )
 }
 
-function SubirEvidencia({ linea, archivo, cerrar, guardar }) {
+export function SubirEvidencia({ linea, archivo, cerrar, guardar }) {
   const [nombre, setNombre] = useState(archivo.name.replace(/\.[^.]+$/, ''))
   const [nota, setNota] = useState('')
   const vista = archivo.type.startsWith('image/') ? URL.createObjectURL(archivo) : null

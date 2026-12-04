@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FichaLinea } from './Ficha.jsx'
+import { FichaLinea, ExtrasTarea } from './Ficha.jsx'
 import { puedeMarcar, AREAS, AREAS_CON_VALORES, PERMISOS, plantillaDe, tareaDesbloqueada, cumplimiento, QUE_HACE, areasDeLinea, diasHasta, diffLineas, estadoArea, fecha, iniciales, opsDeArea, pendientesDeArea, pesos, tareasDeEvento } from './data.js'
 import { Anillo, CambiosVersion, Cuenta, Estado, Icono, Lineas, Modal, descargarCSV, filasConfirmaciones } from './ui.jsx'
 import { Hilo, noLeidos } from './Conversaciones.jsx'
@@ -218,7 +218,7 @@ export default function Detalle({ s, ev, yo, verValores, verDoc, dispatch, irCon
                           {bloqueada && <span className="plazo vencida"><Icono n="candado" s={11} />Confirma primero {t.op || 'tus OP'}</span>}
                           <MetaTarea ev={ev} t={t} usuarios={s.usuarios} yo={yo} dispatch={dispatch} />
                         </span>
-                        {t.linea && <FichaLinea compacta ev={ev} k={t.linea} l={t.l} yo={yo} dispatch={dispatch} />}
+                        <ExtrasTarea ev={ev} t={t} yo={yo} usuarios={s.usuarios} dispatch={dispatch} />
                       </div>)
                   })}
                 </div>)
